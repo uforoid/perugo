@@ -1,5 +1,10 @@
 # PerUgo
 
+PerUgo is the dice game; the same app also ships a **Sala giochi** with more
+party games built on one shared platform (LAN hotspot or online room, same
+protocol for every game). See [docs/GAME_CONTRACT.md](docs/GAME_CONTRACT.md)
+for how a game plugs in.
+
 > Perudo (Liar's Dice) multiplayer, on the local network or over the internet — named **PerUgo** as a joke on Ugo.
 
 Multiplayer **Perudo** (Liar's Dice, the classic "Dudo / Calza / Palifico" game) for
@@ -31,6 +36,30 @@ scripts/build_ios.sh          macOS build script → unsigned .ipa
 tools/make_icon.py            regenerates the Android/iOS app icon
 docs/ONLINE.md                online mode: protocol, server API, homelab deployment
 dist/                         built artifacts (APK)
+```
+
+## La Sala giochi (altri giochi)
+
+Dal menu principale: **Sala giochi**. Ogni gioco ha la sua copertina, le sue
+regole/tutorial in app e si gioca in entrambe le modalità — hotspot (LAN) o
+online con codice stanza.
+
+| Gioco | Giocatori | Stato |
+|---|---|---|
+| Skull & Roses | 3–6 | ✅ pronto |
+| Coup | 2–6 | ✅ pronto |
+| Love Letter | 2–4 | ✅ pronto |
+| Hanabi | 2–5 | ✅ pronto |
+| Spyfall, One Night Ultimate Werewolf, Avalon, Secret Hitler, Wavelength, Codenames | — | in arrivo |
+
+Come è fatto:
+
+```
+shared/party_engine/     contratto PartyGame (deal / intent / publicView / privateView)
+shared/party_net/        PartyHost (LAN), PartyClient, PartyDiscovery, PartyRoomServer (online)
+shared/games/<gioco>/    regole pure-Dart + test + testo regole + bot da terminale
+shared/party_catalog/    catalogo dei giochi + binario del server
+app/lib/games/           viste Flutter (una per gioco) + kit grafico comune
 ```
 
 ## How the multiplayer works

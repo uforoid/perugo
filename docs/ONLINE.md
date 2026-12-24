@@ -96,3 +96,39 @@ dart run tool/online_join.dart KQZF Anna https://perugo-uforoid.ddns.net/perudo 
 
 `online_check.dart` checks: room creation, code format, owner flag, that a guest cannot
 start, a complete match to a winner, that every client agrees on the winner, and a restart.
+
+
+## La Sala giochi (party games) sullo stesso server
+
+Accanto a PerUdo gira un secondo servizio, che ospita tutti gli altri giochi
+della Sala giochi. Stesso hostname, percorso diverso:
+
+| Pezzo | Dove |
+|---|---|
+| Binario | `/opt/perudo-server/party_server` (`dart compile exe bin/party_server.dart`) |
+| Servizio | `party-server.service` (systemd, `PARTY_PORT=47850`, `PARTY_BIND=127.0.0.1`) |
+| nginx | `location /party/` nel vhost `perugo-uforoid.conf` → `proxy_pass http://127.0.0.1:47850` |
+| API | `GET /party/health`, `POST /party/room?game=<id>` → `{"code":"QEHT",...}`, `GET /party/room/<CODE>`, `GET /party/ws?code=<CODE>` |
+| App | base URL `https://perugo-uforoid.ddns.net/party` (override: `--dart-define=PARTY_SERVER=...`) |
+
+Ogni gioco è un pacchetto a sé (`shared/games/<id>/`) e il server li conosce
+tramite il catalogo (`shared/party_catalog/`): aggiungere un gioco non tocca il
+trasporto.
+
+Ricompilare dopo una modifica:
+
+```bash
+export PATH=/root/tools/flutter/bin:$PATH
+cd /root/perudo/app/shared/party_catalog
+dart compile exe bin/party_server.dart -o /opt/perudo-server/party_server
+systemctl restart party-server
+curl -s http://127.0.0.1:47850/party/health
+```
+
+Verificare una partita online da terminale (Skull come esempio):
+
+```bash
+CODE=$(curl -s -X POST "https://perugo-uforoid.ddns.net/party/room?game=skull" | python3 -c "import sys,json;print(json.load(sys.stdin)['code'])")
+cd /root/perudo/app/shared/games/skull
+dart run tool/skull_bot.dart online $CODE Ugo https://perugo-uforoid.ddns.net/party
+```
