@@ -187,6 +187,15 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
               info.artAsset,
               height: 150,
               fit: BoxFit.cover,
+              frameBuilder: (_, child, frame, wasSync) {
+                if (wasSync) return child;
+                return AnimatedOpacity(
+                  opacity: frame == null ? 0 : 1,
+                  duration: const Duration(milliseconds: 350),
+                  curve: Curves.easeOut,
+                  child: child,
+                );
+              },
               errorBuilder: (_, __, ___) => Icon(Icons.casino,
                   size: 90, color: accent.withValues(alpha: 0.8)),
             ),

@@ -73,6 +73,18 @@ class _GameCard extends StatelessWidget {
                     child: Image.asset(
                       info.artAsset,
                       fit: BoxFit.cover,
+                      frameBuilder: (_, child, frame, wasSync) {
+                        if (wasSync) return child;
+                        // Illustrations decode after the first frame: fade them
+                        // in instead of popping.
+                        return AnimatedOpacity(
+                          opacity: frame == null ? 0 : 1,
+                          duration: const Duration(milliseconds: 350),
+                          curve: Curves.easeOut,
+                          child: child,
+                        );
+                      },
+
                       errorBuilder: (_, __, ___) => Center(
                         child: Icon(Icons.casino,
                             size: 54, color: accent.withValues(alpha: 0.8)),
