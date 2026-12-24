@@ -1,7 +1,7 @@
 name: perudo_lan
 description: Perudo (Liar's Dice) multiplayer over the local network.
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.1.0+3
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

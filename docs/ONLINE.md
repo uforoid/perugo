@@ -1,0 +1,98 @@
+# PerUgo online mode — server side
+
+PerUgo plays without a server when the phones share a hotspot. **Online mode** adds a
+second, independent path: every phone reaches a small room server over the internet, so
+players can be anywhere (4G, another city, another country).
+
+Both modes ship in the same app and the same rules engine. The LAN path is untouched:
+UDP discovery + a WebSocket served by the host phone.
+
+## How a match runs online
+
+```
+phone A                   nginx (443, TLS)            perudo_server             phone B
+   |  POST /perudo/room  -------->  proxy  ---->  creates room "KQZF"  <--- GET /perudo/room/KQZF  |
+   |  <--- 201 {"code":"KQZF"}                                          |                       |
+   |  WS /perudo/ws?code=KQZF ------>  proxy  ---->  room KQZF (HostService, headless)          |
+   |                                                <-- WS /perudo/ws?code=KQZF  ---------------|
+   |  <========= the same JSON protocol used in LAN mode (join/bid/dudo/calza/ready) =========> |
+```
+
+* The room server is the **authoritative host**: it owns a `PerudoGame` per room and sends
+  each phone its own redacted view. No phone needs to stay awake, unlocked or reachable.
+* A room is created by `POST /perudo/room`, which returns a 4-letter code from an alphabet
+  without look-alike letters (`I`, `O`, `0`, `1` are excluded).
+* The phone that created the room is its **owner**: only it can start the match, force the
+  next round or start another one. If the owner leaves, ownership passes to a phone still
+  in the room, so the room never gets stuck.
+* Rooms live in memory only. An empty room is dropped after 10 minutes, and any room after
+  6 hours. Max 200 rooms; codes are never reused while a room is alive.
+* Guess-throttling: 20 room creations per IP per minute, 60 probes per minute, and a
+  failed code guess burns probe quota so a code cannot be brute-forced.
+
+## HTTP API (all under `/perudo`)
+
+| Method | Path | Answer |
+|---|---|---|
+| `GET` | `/health` | `{"ok":true,"rooms":N,"created":M,"expired":K}` |
+| `POST` | `/room` | `201 {"code":"KQZF","players":0,"phase":"lobby","canJoin":true}` |
+| `GET` | `/room/<CODE>` | `200 {...}` or `404 {"error":"stanza non trovata"}` |
+| `GET` | `/ws?code=<CODE>` | WebSocket upgrade → the game protocol |
+
+Errors are JSON with an Italian `error` string, because the app shows them straight to the
+player.
+
+## Deployment on the homelab (Debian, 192.168.1.99)
+
+Already set up; here is exactly what exists, so it can be rebuilt or moved:
+
+| Piece | Where |
+|---|---|
+| Binary | `/opt/perudo-server/perudo_server` (`dart compile exe bin/perudo_server.dart -o …`) |
+| Service | `perudo-server.service` (systemd, `PERUDO_PORT=47830`, `PERUDO_BIND=127.0.0.1`, `Restart=always`) |
+| nginx vhost | `/etc/nginx/sites-available/perugo-uforoid.conf` → `proxy_pass http://127.0.0.1:47830`, WebSocket `Upgrade/Connection`, `proxy_read_timeout 3600s` |
+| TLS | Let's Encrypt cert for `perugo-uforoid.ddns.net` (certbot + `certbot.timer` for renewal) |
+| DNS (public) | No-IP hostname `perugo-uforoid.ddns.net`, updated by `ddclient` (hostname added to the host list in `/etc/ddclient.conf`) |
+| DNS (LAN) | Pi-hole override in `/etc/pihole/pihole.toml` → `192.168.1.99 perugo-uforoid.ddns.net`, so phones at home get the LAN path with the same valid certificate |
+| Host entry | `/etc/hosts` on the server maps the name to `192.168.1.99` (the router has no NAT hairpin, so the public IP would answer with the router's own certificate) |
+
+### Rebuild / redeploy after a code change
+
+```bash
+export PATH=/root/tools/flutter/bin:$PATH
+cd /root/perudo/app/shared/perudo_net
+dart pub get
+dart compile exe bin/perudo_server.dart -o /opt/perudo-server/perudo_server
+systemctl restart perudo-server
+curl -s http://127.0.0.1:47830/perudo/health
+```
+
+## Pointing the app at a different server
+
+The base URL is compiled in, but overridable:
+
+```bash
+flutter build apk --release --dart-define=PERUDO_SERVER=https://perugo-uforoid.ddns.net/perudo
+flutter build apk --release --dart-define=PERUDO_SERVER=http://10.0.2.2:47830/perudo   # emulator vs local server
+```
+
+Any https host works as long as it proxies `/perudo/` to the room server and terminates TLS
+with a certificate the phone trusts (public CA).
+
+## Verifying a deployment
+
+```bash
+# 1. HTTP + TLS through the public path
+curl -s https://perugo-uforoid.ddns.net/perudo/health
+
+# 2. a whole match through the real stack, using the app's own client code
+cd /root/perudo/app/shared/perudo_net
+dart run tool/online_check.dart https://perugo-uforoid.ddns.net/perudo 3
+#    → room created: ZEDS / guest start refused / MATCH OVER ... / winner ... / OK
+
+# 3. join a room opened by a phone (drives the UI match from the terminal)
+dart run tool/online_join.dart KQZF Anna https://perugo-uforoid.ddns.net/perudo 60
+```
+
+`online_check.dart` checks: room creation, code format, owner flag, that a guest cannot
+start, a complete match to a winner, that every client agrees on the winner, and a restart.

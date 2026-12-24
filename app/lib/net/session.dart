@@ -4,18 +4,32 @@ import 'package:perudo_net/perudo_net.dart';
 
 export 'package:perudo_net/perudo_net.dart';
 
-/// Thin adapter so the game UI can drive either the local host or a remote
-/// connection, and listen to it with Flutter's ListenableBuilder.
+/// Thin adapter so the game UI can drive the local host, a LAN client or an
+/// online room client, and listen to it with Flutter's ListenableBuilder.
 abstract class Session extends ChangeNotifier {
   PerudoGame? get game;
 
   /// The player id of this device (null until joined).
   String? get myId;
 
+  /// True when this device runs the game itself (LAN host).
   bool get isHost;
 
-  /// True when this device is the one that can force the next round.
+  /// True when this device may start the match from the lobby: the LAN host,
+  /// or the phone that opened the online room.
+  bool get canStart;
+
+  /// True when this device may start another match after a game over.
+  bool get canRestart;
+
+  /// True when this device can force the next round.
   bool get canForceNext;
+
+  /// Code of the online room (null in LAN mode).
+  String? get roomCode;
+
+  /// True when the match is served by the online room server.
+  bool get online;
 
   /// Ids of the players that already confirmed the reveal screen.
   Set<String> get readyIds;
@@ -25,6 +39,7 @@ abstract class Session extends ChangeNotifier {
 
   String? get error;
 
+  void startGame();
   void placeBid(Bid bid);
   void callDudo();
   void callCalza();
@@ -53,7 +68,19 @@ class HostSession extends Session {
   bool get isHost => true;
 
   @override
+  bool get canStart => true;
+
+  @override
+  bool get canRestart => true;
+
+  @override
   bool get canForceNext => true;
+
+  @override
+  String? get roomCode => null;
+
+  @override
+  bool get online => false;
 
   @override
   Set<String> get readyIds => host.readyIds;
@@ -63,6 +90,9 @@ class HostSession extends Session {
 
   @override
   String? get error => host.lastError;
+
+  @override
+  void startGame() => host.startGame();
 
   @override
   void placeBid(Bid bid) => host.placeBid(host.hostPlayerId!, bid);
@@ -110,8 +140,22 @@ class ClientSession extends Session {
   @override
   bool get isHost => false;
 
+  /// Only online, and only for the phone that opened the room: in LAN mode the
+  /// host device is the one that starts the match.
   @override
-  bool get canForceNext => false;
+  bool get canStart => client.online && client.isRoomOwner;
+
+  @override
+  bool get canRestart => canStart;
+
+  @override
+  bool get canForceNext => canStart;
+
+  @override
+  String? get roomCode => client.roomCode;
+
+  @override
+  bool get online => client.online;
 
   @override
   Set<String> get readyIds => client.readyIds;
@@ -121,6 +165,9 @@ class ClientSession extends Session {
 
   @override
   String? get error => client.lastError;
+
+  @override
+  void startGame() => client.startGame();
 
   @override
   void placeBid(Bid bid) => client.placeBid(bid);
@@ -135,10 +182,14 @@ class ClientSession extends Session {
   void ready() => client.ready();
 
   @override
-  void nextRound() {}
+  void nextRound() {
+    if (canForceNext) client.forceNext();
+  }
 
   @override
-  void restart() {}
+  void restart() {
+    if (canRestart) client.restartGame();
+  }
 
   @override
   void clearError() => client.lastError = null;

@@ -133,13 +133,58 @@ class _GameScreenState extends State<GameScreen> {
 
   Widget _buildLobby(BuildContext context, Session session, PerudoGame g) {
     final scheme = Theme.of(context).colorScheme;
-    final host = session.isHost ? (session as HostSession).host : null;
+    final host = session is HostSession ? session.host : null;
     final canStart = g.players.length >= PerudoRules.minPlayers;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (session.roomCode != null)
+            Card(
+              color: scheme.primaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    const Icon(Icons.tag),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Codice stanza',
+                              style: Theme.of(context).textTheme.labelMedium),
+                          SelectableText(
+                            session.roomCode!,
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 4),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Copia codice',
+                      icon: const Icon(Icons.copy),
+                      onPressed: () {
+                        Clipboard.setData(
+                            ClipboardData(text: session.roomCode!));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              duration: Duration(seconds: 2),
+                              content: Text('Codice copiato')),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (session.roomCode != null) const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -199,9 +244,9 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ),
           const SizedBox(height: 16),
-          if (session.isHost)
+          if (session.canStart)
             FilledButton.icon(
-              onPressed: canStart ? () => host!.startGame() : null,
+              onPressed: canStart ? () => session.startGame() : null,
               icon: const Icon(Icons.play_arrow),
               label: Text(canStart
                   ? 'Inizia la partita'
@@ -419,7 +464,7 @@ class _GameScreenState extends State<GameScreen> {
         padding: pad,
         child: Row(
           children: [
-            if (session.isHost)
+            if (session.canRestart)
               Expanded(
                 child: FilledButton.icon(
                   onPressed: () => session.restart(),
@@ -427,7 +472,7 @@ class _GameScreenState extends State<GameScreen> {
                   label: const Text('Nuova partita'),
                 ),
               ),
-            if (!session.isHost)
+            if (!session.canRestart)
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).maybePop(),

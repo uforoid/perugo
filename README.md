@@ -1,11 +1,15 @@
 # PerUgo
 
-> Perudo (Liar's Dice) multiplayer over the local network — named **PerUgo** as a joke on Ugo.
+> Perudo (Liar's Dice) multiplayer, on the local network or over the internet — named **PerUgo** as a joke on Ugo.
 
 Multiplayer **Perudo** (Liar's Dice, the classic "Dudo / Calza / Palifico" game) for
-Android and iOS. Devices find each other over the **local network**: one phone opens
-a Personal Hotspot (or everyone joins the same Wi-Fi), one phone hosts the match,
-the others join. No server, no internet.
+Android and iOS, with **two modes**:
+
+- **LAN / hotspot** — one phone opens a Personal Hotspot (or everyone joins the same
+  Wi-Fi), one phone hosts the match, the others join by discovery. No server, no internet.
+- **Online** — every phone can be anywhere: matches run on a small room server, joined
+  with a 4-letter room code. The host phone can be locked, no port forwarding, no router
+  configuration.
 
 ## What is in this repo
 
@@ -18,16 +22,20 @@ app/                          Flutter application (Android + iOS)
     net/session.dart          UI <-> transport adapter
   shared/
     perudo_engine/            pure Dart rules engine (bids, dudo, calza, palifico)
-    perudo_net/               pure Dart LAN transport (UDP discovery + WebSocket)
-    perudo_protocol/          discovery packet + port constants
+    perudo_net/               pure Dart transport: LAN (UDP discovery + WebSocket),
+                              online client, and the room server itself
+    perudo_protocol/          discovery packet, ports, room-code alphabet, server URL
   test/                       Flutter widget tests
 scripts/build_ios.sh          macOS build script → unsigned .ipa
 .github/workflows/ios-build.yml   CI job that produces the .ipa on a macOS runner
 tools/make_icon.py            regenerates the Android/iOS app icon
+docs/ONLINE.md                online mode: protocol, server API, homelab deployment
 dist/                         built artifacts (APK)
 ```
 
 ## How the multiplayer works
+
+### LAN mode
 
 | Step | Protocol |
 |---|---|
@@ -35,8 +43,20 @@ dist/                         built artifacts (APK)
 | Play | **WebSocket on TCP 47821**, JSON messages |
 | Authority | the host phone owns the game state and redacts opponents' dice from every snapshot; clients only send intents |
 
-Client → host: `join`, `bid{qty,face}`, `dudo`, `calza`, `ready`.
-Host → client: `joined{you,state}`, `state{state}`, `error{msg}`.
+### Online mode
+
+| Step | Protocol |
+|---|---|
+| Create a room | `POST https://perugo-uforoid.ddns.net/perudo/room` → `{"code":"KQZF"}` |
+| Join a room | `GET /perudo/room/KQZF` (checks it exists), then **WebSocket** `/perudo/ws?code=KQZF` |
+| Play | the *same* JSON messages as LAN mode |
+| Authority | the room server owns a `PerudoGame` per room; the room owner (first phone in) starts the match |
+
+Client → host: `join`, `bid{qty,face}`, `dudo`, `calza`, `ready`, and online `start`, `next`, `restart`.
+Host → client: `joined{you,owner,state}`, `state{owner,state,ready}`, `error{msg}`, `closed{msg}`.
+
+The rules engine is the same Dart package in both modes, so there is exactly one
+implementation of Perudo to get right. Details: [docs/ONLINE.md](docs/ONLINE.md).
 
 Each client receives only its own dice until a challenge is revealed, so the phone
 physically cannot leak information the player should not have.
@@ -95,6 +115,17 @@ build host cannot produce an `.ipa`. Two ways to get one:
 
 ## Playing
 
+### Online (anywhere)
+
+1. Phone A: **Gioca online** → **Crea una stanza online** → a 4-letter code appears (e.g. `KQZF`).
+2. Phones B, C, D…: **Gioca online** → type the code → **Entra nella stanza**.
+3. Phone A taps **Inizia la partita** (only the phone that opened the room can start).
+
+Anyone can be on mobile data; nothing needs to be on the same network, no port forwarding,
+and phone A can lock its screen without stopping the match.
+
+### LAN / hotspot (no internet)
+
 1. Phone A: enable **Personal Hotspot** (Android or iOS) — or connect every phone to the same Wi-Fi.
 2. Phones B, C, D…: connect to that hotspot.
 3. Phone A: **Crea una partita (host)**, type your name.
@@ -114,9 +145,14 @@ prompt the first time (`NSLocalNetworkUsageDescription` is set).
 - Discovery uses UDP broadcast; hotspots that block broadcast need the manual IP field, which is
   always shown on the host screen. A second room on the same hotspot automatically takes the next
   free TCP port (47822, 47823, …) and announces it.
-- Tested on: Linux host (rules + sockets + Flutter widget tests), Android emulator (full match played
-  against remote clients over a forwarded port). Not yet tested on physical phones — that is the
-  first thing to try in a real hotspot, and the iOS build still has to be produced on macOS.
+- Online mode needs the room server reachable: `https://perugo-uforoid.ddns.net/perudo/health`
+  should answer `{"ok":true,...}`. If the home line is down, online rooms are gone but LAN mode
+  still works.
+- Online rooms live in memory: a server restart drops running matches (a LAN match is unaffected).
+- Tested on: Linux host (rules + transport + room-server + Flutter widget tests), Android emulator
+  (a full online match played against the deployed server through nginx+TLS, plus a LAN match
+  against remote clients over a forwarded port), macOS runner (same suites + iOS build).
+  Not yet played on physical phones — that is the first thing to try in a real hotspot/4G.
 
 ## Docs
 

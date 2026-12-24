@@ -6,11 +6,13 @@ import 'package:perudo_engine/perudo_engine.dart';
 import 'package:perudo_lan/net/session.dart';
 import 'package:perudo_lan/screens/game_screen.dart';
 import 'package:perudo_lan/screens/home_screen.dart';
+import 'package:perudo_lan/screens/online_screen.dart';
 import 'package:perudo_lan/screens/rules_screen.dart';
 
 /// In-memory session so the UI can be tested without sockets.
 class FakeSession extends Session {
-  FakeSession(this.game, this.myId);
+  FakeSession(this.game, this.myId, {this.roomCode, bool owner = true})
+      : _owner = owner;
 
   @override
   final PerudoGame game;
@@ -20,11 +22,35 @@ class FakeSession extends Session {
 
   String? _err;
 
+  /// Online test knob: null = LAN, a code = online room.
+  @override
+  final String? roomCode;
+
+  /// Online test knob: only the room owner may start the match.
+  final bool _owner;
+
+  bool startRequested = false;
+
   @override
   bool get isHost => true;
 
   @override
+  bool get canStart => _owner;
+
+  @override
+  bool get canRestart => _owner;
+
+  @override
   bool get canForceNext => true;
+
+  @override
+  bool get online => roomCode != null;
+
+  @override
+  void startGame() {
+    startRequested = true;
+    _changed();
+  }
 
   @override
   Set<String> get readyIds => _ready;
@@ -91,7 +117,51 @@ void main() {
     expect(find.text('PerUgo'), findsOneWidget);
     expect(find.text('Crea una partita (host)'), findsOneWidget);
     expect(find.text('Cerca partite sulla rete'), findsOneWidget);
+    expect(find.text('Gioca online'), findsOneWidget);
     expect(find.text('Regole di PerUgo'), findsOneWidget);
+  });
+
+  testWidgets('online screen asks for a code and validates its length',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: OnlineScreen()));
+    expect(find.text('Crea una stanza online'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Codice stanza'), findsOneWidget);
+    // Too short: the join button stays disabled and nothing is sent.
+    await tester.enterText(find.byType(TextField), 'KQ');
+    await tester.pump();
+    final join = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Entra nella stanza'));
+    expect(join.onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'KQZF');
+    await tester.pump();
+    final joinNow = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Entra nella stanza'));
+    expect(joinNow.onPressed, isNotNull);
+  });
+
+  testWidgets('online owner sees the room code and can start', (tester) async {
+    final g = PerudoGame()..addPlayer('a', 'Ugo');
+    g.addPlayer('b', 'Anna');
+    final s = FakeSession(g, 'a', roomCode: 'KQZF');
+    await tester.pumpWidget(MaterialApp(home: GameScreen(session: s)));
+
+    expect(find.text('Codice stanza'), findsOneWidget);
+    expect(find.text('KQZF'), findsOneWidget);
+    await tester.tap(find.text('Inizia la partita'));
+    await tester.pump();
+    expect(s.startRequested, isTrue);
+  });
+
+  testWidgets('a guest in an online room cannot start the match',
+      (tester) async {
+    final g = PerudoGame()..addPlayer('a', 'Ugo');
+    g.addPlayer('b', 'Anna');
+    final s = FakeSession(g, 'b', roomCode: 'KQZF', owner: false);
+    await tester.pumpWidget(MaterialApp(home: GameScreen(session: s)));
+
+    expect(find.text('KQZF'), findsOneWidget, reason: 'guests see the code too');
+    expect(find.text('Inizia la partita'), findsNothing);
+    expect(find.textContaining('In attesa che'), findsOneWidget);
   });
 
   testWidgets('rules screen lists the key rules', (tester) async {

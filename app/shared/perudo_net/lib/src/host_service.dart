@@ -37,12 +37,20 @@ class HostService with MiniNotifier {
   String? hostPlayerId;
   String? lastError;
 
+  /// Player allowed to start the match when there is no local host player
+  /// (online rooms: the phone that created the room). Null in LAN mode, where
+  /// the device itself drives the game.
+  String? ownerId;
+
+  bool _headless = false;
+
   /// How long a phone may stay offline before it is eliminated from the match.
   Duration gracePeriod = const Duration(seconds: 45);
   List<String> localIps = [];
   bool announceEnabled = true;
 
-  bool get isRunning => _http != null;
+  bool get isRunning => _http != null || _headless;
+  bool get isHeadless => _headless;
   int get boundPort => _http?.port ?? gamePort;
   Set<String> get readyIds => _ready;
   Map<String, WebSocket> get sockets => _sockets;
@@ -78,6 +86,16 @@ class HostService with MiniNotifier {
     localIps = await localIPv4s();
     _announceTimer =
         Timer.periodic(const Duration(seconds: 2), (_) => _announce());
+    notifyListeners();
+  }
+
+  /// Server-side mode: this [HostService] owns the game but binds nothing. The
+  /// owning process (the online room server) hands it sockets via
+  /// [handleSocket]. No HTTP port, no UDP discovery, no local player.
+  void startHeadless() {
+    if (isRunning) return;
+    hostPlayerId = null;
+    _headless = true;
     notifyListeners();
   }
 
@@ -151,6 +169,7 @@ class HostService with MiniNotifier {
     _sockets.clear();
     await _http?.close(force: true);
     _http = null;
+    _headless = false;
     notifyListeners();
   }
 
@@ -165,6 +184,13 @@ class HostService with MiniNotifier {
       return;
     }
     final ws = await WebSocketTransformer.upgrade(req);
+    handleSocket(ws);
+  }
+
+  /// Attaches an already upgraded WebSocket to this game. Used by the LAN HTTP
+  /// entry point and by the online room server, so both modes speak the very
+  /// same protocol.
+  void handleSocket(WebSocket ws) {
     String? playerId;
     ws.listen((raw) {
       Map<String, dynamic> m;
@@ -216,6 +242,7 @@ class HostService with MiniNotifier {
         ws.add(jsonEncode({
           't': 'joined',
           'you': requestedId,
+          'owner': ownerId,
           'state': game.toViewFor(requestedId),
         }));
         _broadcast();
@@ -228,8 +255,16 @@ class HostService with MiniNotifier {
         requestedId ?? 'p${DateTime.now().microsecondsSinceEpoch % 1000000}';
     final cleanName = (name ?? '').isEmpty ? 'Giocatore' : name!;
     if (!game.addPlayer(id, cleanName)) return null;
+    // Online rooms have no local host device: whoever opens the room first
+    // owns it and is the only one allowed to start the match.
+    if (_headless && ownerId == null) ownerId = id;
     _sockets[id] = ws;
-    ws.add(jsonEncode({'t': 'joined', 'you': id, 'state': game.toViewFor(id)}));
+    ws.add(jsonEncode({
+      't': 'joined',
+      'you': id,
+      'owner': ownerId,
+      'state': game.toViewFor(id),
+    }));
     _broadcast();
     _announceNow();
     return id;
@@ -238,6 +273,10 @@ class HostService with MiniNotifier {
   void _onLeave(String id) {
     _sockets.remove(id);
     _ready.remove(id);
+    if (ownerId == id) {
+      // The room must stay startable: pass ownership to a phone still here.
+      ownerId = _sockets.isEmpty ? null : _sockets.keys.first;
+    }
     if (game.phase == Phase.lobby) {
       game.removePlayer(id);
       _announceNow();
@@ -271,6 +310,28 @@ class HostService with MiniNotifier {
       case 'ready':
         markReady(playerId);
         return;
+      case 'start':
+        // Online rooms have no local host device: the room owner starts.
+        if (ownerId != null && playerId == ownerId) {
+          startGame();
+        } else {
+          err = 'Solo chi ha creato la stanza può iniziare';
+        }
+        break;
+      case 'next':
+        if (ownerId != null && playerId == ownerId) {
+          forceNextRound();
+        } else {
+          err = 'Solo chi ha creato la stanza può forzare il round';
+        }
+        break;
+      case 'restart':
+        if (ownerId != null && playerId == ownerId) {
+          restart();
+        } else {
+          err = 'Solo chi ha creato la stanza può ricominciare';
+        }
+        break;
       default:
         err = 'Azione sconosciuta';
     }
@@ -286,6 +347,7 @@ class HostService with MiniNotifier {
         e.value.add(jsonEncode({
           't': 'state',
           'you': e.key,
+          'owner': ownerId,
           'state': game.toViewFor(e.key),
           'ready': ready,
         }));

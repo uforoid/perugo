@@ -6,6 +6,28 @@ const int kDiscoveryPort = 47820;
 /// WebSocket port the host listens on.
 const int kGamePort = 47821;
 
+/// Local port of the online room server (behind nginx).
+const int kOnlinePort = 47830;
+
+/// Public base URL of the online room server (LAN-independent play).
+///
+/// Override at build time for a different server or a local test build:
+///   flutter build apk --dart-define=PERUDO_SERVER=http://10.0.2.2:47830/perudo
+const String kOnlineBaseUrl = String.fromEnvironment(
+  'PERUDO_SERVER',
+  defaultValue: 'https://perugo-uforoid.ddns.net/perudo',
+);
+
+/// Path prefix the room server is mounted on.
+const String kOnlinePath = '/perudo';
+
+/// Letters used for room codes: no I, O, 0 or 1, so a code read aloud or
+/// copied by hand stays unambiguous.
+const String kRoomCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/// Length of a room code.
+const int kRoomCodeLength = 4;
+
 /// Magic string that identifies a Perudo announcement packet.
 const String kMagic = 'PERUDO-LAN/1';
 

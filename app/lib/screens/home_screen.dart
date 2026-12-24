@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../net/session.dart';
 import 'game_screen.dart';
 import 'join_screen.dart';
+import 'online_screen.dart';
 import 'rules_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -27,14 +28,17 @@ class HomeScreen extends StatelessWidget {
                     style: Theme.of(context).textTheme.displaySmall),
                 const SizedBox(height: 8),
                 Text(
-                  'Dadi, bluff e sfide. Tutti i telefoni sullo stesso hotspot, nessun server e nessuna connessione a internet.',
+                  'Dadi, bluff e sfide. Sullo stesso hotspot senza internet, oppure online con un codice stanza.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context)
                       .textTheme
                       .bodyMedium
                       ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 28),
+                Text('In locale · hotspot',
+                    style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: () => _createGame(context),
                   icon: const Icon(Icons.wifi_tethering),
@@ -54,7 +58,21 @@ class HomeScreen extends StatelessWidget {
                     child: Text('Cerca partite sulla rete'),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 24),
+                Text('Online · internet',
+                    style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const OnlineScreen()),
+                  ),
+                  icon: const Icon(Icons.public),
+                  label: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('Gioca online'),
+                  ),
+                ),
+                const SizedBox(height: 20),
                 TextButton.icon(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const RulesScreen()),
