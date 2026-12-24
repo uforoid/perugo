@@ -1,0 +1,19 @@
+name: party_catalog
+description: The list of games the app and the server know how to run.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  party_engine:
+    path: ../party_engine
+  game_skull:
+    path: ../games/skull
+  party_net:
+    path: ../party_net
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.25.0

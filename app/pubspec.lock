@@ -85,6 +85,13 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  game_skull:
+    dependency: transitive
+    description:
+      path: "shared/games/skull"
+      relative: true
+    source: path
+    version: "1.0.0"
   integration_test:
     dependency: "direct dev"
     description: flutter
@@ -154,6 +161,27 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.0"
+  party_catalog:
+    dependency: "direct main"
+    description:
+      path: "shared/party_catalog"
+      relative: true
+    source: path
+    version: "1.0.0"
+  party_engine:
+    dependency: "direct main"
+    description:
+      path: "shared/party_engine"
+      relative: true
+    source: path
+    version: "1.0.0"
+  party_net:
+    dependency: "direct main"
+    description:
+      path: "shared/party_net"
+      relative: true
+    source: path
+    version: "1.0.0"
   path:
     dependency: transitive
     description:

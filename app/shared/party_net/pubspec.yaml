@@ -1,0 +1,19 @@
+name: party_net
+description: Generic LAN + online transport for the party-game collection.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  party_engine:
+    path: ../party_engine
+  # Only for the battle-tested socket helpers (UdpChannel, broadcastTargets,
+  # localIPv4s, MiniNotifier); no Perudo rules are involved.
+  perudo_net:
+    path: ../perudo_net
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.25.0

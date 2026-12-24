@@ -58,6 +58,13 @@ void main() {
         .map((m) => m.group(1)!)
         .where((n) => n != 'flutter')
         .toList();
-    expect(deps.toSet(), {'perudo_engine', 'perudo_net', 'perudo_protocol'});
+    expect(deps.toSet(), {
+      'perudo_engine',
+      'perudo_net',
+      'perudo_protocol',
+      'party_engine',
+      'party_net',
+      'party_catalog',
+    });
   });
 }

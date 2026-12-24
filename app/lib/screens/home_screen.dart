@@ -4,6 +4,7 @@ import '../net/session.dart';
 import 'game_screen.dart';
 import 'join_screen.dart';
 import 'online_screen.dart';
+import 'party_home_screen.dart';
 import 'rules_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -79,6 +80,19 @@ class HomeScreen extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.menu_book_outlined),
                   label: const Text('Regole di PerUgo'),
+                ),
+                const SizedBox(height: 14),
+                const Divider(),
+                const SizedBox(height: 10),
+                FilledButton.tonalIcon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const PartyHomeScreen()),
+                  ),
+                  icon: const Icon(Icons.extension),
+                  label: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('Sala giochi · altri 10 giochi'),
+                  ),
                 ),
               ],
             ),
