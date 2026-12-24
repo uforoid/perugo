@@ -38,23 +38,15 @@ class _DiceMock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget die(String face, {bool wild = false}) => Container(
-          width: 52,
-          height: 52,
-          decoration: _tile(wild ? Colors.amber : accent, glow: wild),
-          alignment: Alignment.center,
-          child: Text(face,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-        );
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        die('⚀'),
+        _Die(value: 2, accent: accent),
         const SizedBox(width: 8),
-        die('⚃'),
+        _Die(value: 5, accent: accent),
         const SizedBox(width: 8),
-        die('★', wild: true),
-        const SizedBox(width: 16),
+        _Die(value: 1, accent: Colors.amber, wild: true),
+        const SizedBox(width: 14),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: _tile(accent, radius: 30),
@@ -62,6 +54,54 @@ class _DiceMock extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
         ),
       ],
+    );
+  }
+}
+
+/// A die drawn with pips (the Unicode die glyphs are missing on many phones).
+class _Die extends StatelessWidget {
+  const _Die({required this.value, required this.accent, this.wild = false});
+
+  final int value;
+  final Color accent;
+  final bool wild;
+
+  static const _pips = <int, Set<int>>{
+    1: {4},
+    2: {0, 8},
+    3: {0, 4, 8},
+    4: {0, 2, 6, 8},
+    5: {0, 2, 4, 6, 8},
+    6: {0, 2, 3, 5, 6, 8},
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final on = _pips[value] ?? const <int>{};
+    return Container(
+      width: 52,
+      height: 52,
+      padding: const EdgeInsets.all(7),
+      decoration: _tile(accent, radius: 12, glow: wild),
+      child: GridView.count(
+        crossAxisCount: 3,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 3,
+        crossAxisSpacing: 3,
+        children: [
+          for (var i = 0; i < 9; i++)
+            i == 4 && wild
+                ? const Text('★',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, height: 1.1))
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: on.contains(i) ? Colors.white : Colors.transparent,
+                    ),
+                  ),
+        ],
+      ),
     );
   }
 }
@@ -470,9 +510,21 @@ class _GridMock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const key = [
-      'b', 'r', 'n', 'b', 'b',
-      'n', 'b', 'a', 'r', 'n',
-      'r', 'b', 'n', 'b', 'r',
+      'b',
+      'r',
+      'n',
+      'b',
+      'b',
+      'n',
+      'b',
+      'a',
+      'r',
+      'n',
+      'r',
+      'b',
+      'n',
+      'b',
+      'r',
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
