@@ -16,6 +16,10 @@ class PartyClient with MiniNotifier {
   WebSocket? _ws;
   StreamSubscription? _sub;
   String? myId;
+
+  /// Secret handed to this seat by the host: without it a reconnect (or anyone
+  /// else) cannot take the seat over.
+  String? myToken;
   Map<String, dynamic>? _view;
   bool connected = false;
   String? lastError;
@@ -90,7 +94,7 @@ class PartyClient with MiniNotifier {
     try {
       return await _open(timeout);
     } catch (e) {
-      lastError = 'Connessione fallita: $e';
+      lastError = 'Connessione fallita';
       await disconnect();
       notifyListeners();
       return lastError;
@@ -114,6 +118,16 @@ class PartyClient with MiniNotifier {
     final base = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
         : baseUrl;
+    // The online service is HTTPS only: a plain http base would let anyone on
+    // the path read and rewrite a match.
+    final loopback = base.startsWith('http://10.0.2.2') ||
+        base.startsWith('http://127.0.0.1') ||
+        base.startsWith('http://localhost');
+    if (!base.startsWith('https://') && !kAllowInsecureOnline && !loopback) {
+      lastError = 'Il server deve usare https';
+      notifyListeners();
+      return lastError;
+    }
     final client = HttpClient()..connectionTimeout = timeout;
     try {
       final wanted = code?.trim().toUpperCase();
@@ -152,8 +166,14 @@ class PartyClient with MiniNotifier {
       lastError = 'Server non raggiungibile (timeout)';
       notifyListeners();
       return lastError;
+    } on HandshakeException {
+      // A certificate problem is worth saying plainly: the phone is talking to
+      // something that is not our server.
+      lastError = 'Certificato del server non valido';
+      notifyListeners();
+      return lastError;
     } catch (e) {
-      lastError = 'Connessione al server fallita: $e';
+      lastError = 'Connessione al server fallita';
       notifyListeners();
       return lastError;
     } finally {
@@ -201,6 +221,7 @@ class PartyClient with MiniNotifier {
 
   void _resetSeat() {
     myId = null;
+    myToken = null;
     _view = null;
     reconnectAttempts = 0;
     reconnecting = false;
@@ -210,6 +231,7 @@ class PartyClient with MiniNotifier {
         't': 'join',
         'name': _name ?? 'Giocatore',
         if (myId != null) 'id': myId,
+        if (myToken != null) 'token': myToken,
       };
 
   void _onMessage(dynamic raw) {
@@ -222,6 +244,7 @@ class PartyClient with MiniNotifier {
     switch (m['t']) {
       case 'joined':
         myId = m['you'] as String?;
+        myToken = (m['token'] as String?) ?? myToken;
         _readOwner(m);
         _view = Map<String, dynamic>.from(m['state'] as Map);
         connected = true;

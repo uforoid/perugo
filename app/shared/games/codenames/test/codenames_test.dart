@@ -468,4 +468,127 @@ void main() {
       expect(codenamesRules, contains('numero + 1'));
     });
   });
+
+  group('Codenames — capitani spariti e indizi ostili', () {
+    test('se il capitano di turno sparisce, un compagno prende il suo posto', () {
+      final g = _tavolo(4);
+      g.deal();
+      expect(g.squadraAttiva, codenamesBlu);
+      expect(g.capitani[codenamesBlu], 'p0');
+      g.eliminate('p0');
+      // Il capitano è passato a p1, che ora vede la chiave e può dare l'indizio.
+      expect(g.capitani[codenamesBlu], 'p1');
+      expect(g.ruolo['p1'], 'capitano');
+      expect(g.ruolo['p0'], 'agente');
+      expect(g.publicView()['capitani'], <String, String?>{
+        codenamesBlu: 'p1',
+        codenamesRosso: 'p2',
+      });
+      expect(g.privateView('p1')['chiave'], g.chiave.toList());
+      expect(g.intent('p0', 'indizio', {'parola': 'animale', 'numero': 1}),
+          'Sei fuori dalla partita');
+      expect(g.intent('p1', 'indizio', {'parola': 'animale', 'numero': 1}),
+          isNull);
+      expect(g.sub, 'indovinare');
+    });
+
+    test('se la squadra di turno resta senza giocatori, passa la mano', () {
+      final g = _tavolo(4);
+      g.deal();
+      g.eliminate('p0'); // i blu passano a p1
+      expect(g.capitani[codenamesBlu], 'p1');
+      g.eliminate('p1'); // nessun blu vivo: turno ai rossi
+      expect(g.squadraAttiva, codenamesRosso);
+      expect(g.sub, 'turno');
+      expect(g.capitani[codenamesRosso], 'p2');
+      expect(g.intent('p2', 'indizio', {'parola': 'frutta', 'numero': 1}), isNull);
+      expect(g.sub, 'indovinare');
+    });
+
+    test('il capitano eliminato non riceve più la chiave', () {
+      final g = _tavolo(6);
+      g.deal();
+      // p3 è il capitano dei rossi.
+      expect(g.capitani[codenamesRosso], 'p3');
+      g.eliminate('p3');
+      expect(g.capitani[codenamesRosso], 'p4');
+      expect(g.privateView('p3')['ruolo'], 'agente');
+      expect(g.privateView('p3').containsKey('chiave'), isFalse);
+      expect((g.privateView('p4')['chiave'] as List).length, 25);
+    });
+
+    test('la parola dell\'indizio è limitata a 40 caratteri', () {
+      final g = _tavolo(4);
+      g.deal();
+      expect(g.intent('p0', 'indizio', {'parola': 'x' * 100000, 'numero': 1}),
+          'La parola dell\'indizio è troppo lunga (massimo 40 caratteri)');
+      expect(g.indizioParola, isNull);
+      expect(g.sub, 'turno');
+      expect(g.intent('p0', 'indizio', {'parola': 'x' * 40, 'numero': 1}), isNull);
+      expect(g.sub, 'indovinare');
+    });
+
+    test('il numero dell\'indizio non supera le carte rimaste', () {
+      final g = _tavolo(4);
+      g.deal();
+      expect(g.rimasteDi(codenamesBlu), 9);
+      expect(g.intent('p0', 'indizio', {'parola': 'casa', 'numero': 1000000}),
+          'Il numero non può superare le carte che restano alla tua squadra '
+          '(massimo 9)');
+      expect(g.indizioParola, isNull);
+      expect(g.intent('p0', 'indizio', {'parola': 'casa', 'numero': 9}), isNull);
+
+      // I rossi hanno 8 carte: il loro tetto è più basso.
+      final g2 = _tavolo(4);
+      g2.deal();
+      _passaAiRossi(g2);
+      expect(g2.rimasteDi(codenamesRosso), 8);
+      expect(g2.intent('p2', 'indizio', {'parola': 'casa', 'numero': 9}),
+          'Il numero non può superare le carte che restano alla tua squadra '
+          '(massimo 8)');
+      expect(g2.intent('p2', 'indizio', {'parola': 'casa', 'numero': 8}), isNull);
+    });
+
+    test('numeri non finiti o non interi non fanno esplodere intent', () {
+      final g = _tavolo(4);
+      g.deal();
+      for (final cattivo in <dynamic>[
+        double.infinity,
+        double.negativeInfinity,
+        double.nan,
+        2.7,
+        'Infinity',
+      ]) {
+        expect(g.intent('p0', 'indizio', {'parola': 'casa', 'numero': cattivo}),
+            'Numero non valido',
+            reason: 'numero $cattivo');
+      }
+      expect(g.sub, 'turno');
+      expect(g.intent('p0', 'indizio', {'parola': 'casa', 'numero': 2}), isNull);
+      for (final cattivo in <dynamic>[double.infinity, double.nan, 2.7]) {
+        expect(g.intent('p1', 'scegli', {'indice': cattivo}), 'Carta non valida',
+            reason: 'indice $cattivo');
+      }
+      expect(g.scoperte.where((s) => s).isEmpty, isTrue);
+      expect(g.intent('p0', 'indizio', {'parola': 'casa', 'numero': 2.0}),
+          'L\'indizio è già stato dato');
+    });
+
+    test('un posto eliminato non dà indizi, non indovina e non si ferma', () {
+      final g = _tavolo(4);
+      g.deal();
+      g.eliminate('p1');
+      expect(g.intent('p1', 'indizio', {'parola': 'casa', 'numero': 1}),
+          'Sei fuori dalla partita');
+      // Un posto sconosciuto resta un giocatore non valido.
+      expect(g.intent('p9', 'indizio', {'parola': 'casa', 'numero': 1}),
+          'Giocatore non valido');
+      expect(g.intent('p0', 'indizio', {'parola': 'casa', 'numero': 1}), isNull);
+      expect(g.intent('p1', 'scegli', {'indice': _coperta(g)}),
+          'Sei fuori dalla partita');
+      expect(g.intent('p1', 'ferma'), 'Sei fuori dalla partita');
+      expect(g.intent('p9', 'ferma'), 'Giocatore non valido');
+      expect(g.sub, 'indovinare');
+    });
+  });
 }

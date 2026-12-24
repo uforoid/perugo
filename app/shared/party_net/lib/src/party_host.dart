@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:party_engine/party_engine.dart';
 import 'package:perudo_net/perudo_net.dart'
@@ -33,8 +34,19 @@ class PartyHost with MiniNotifier {
 
   final Map<String, WebSocket> _sockets = {};
   final Map<String, Timer> _graceTimers = {};
+
+  /// Secret handed to a seat when it first joins. Reconnecting needs both the
+  /// id and this token, so a stranger who reads the broadcast seat ids cannot
+  /// take a seat over and see its private view.
+  final Map<String, String> _seatTokens = {};
+  final Random _tokenRng = Random.secure();
+
   String? hostPlayerId;
   String? lastError;
+
+  /// Largest frame accepted from a phone. Anything bigger is closed: a single
+  /// huge message would otherwise be parsed (and re-broadcast) whole.
+  static const int maxFrameBytes = 64 * 1024;
 
   /// Player allowed to start a match when there is no local host device
   /// (online rooms: the phone that created the room).
@@ -200,9 +212,18 @@ class PartyHost with MiniNotifier {
   void handleSocket(WebSocket ws) {
     String? playerId;
     ws.listen((raw) {
+      // A phone speaks short JSON messages. Anything else is a client we do not
+      // want to parse for it: drop the socket instead of buffering it.
+      if (raw is! String || raw.length > maxFrameBytes) {
+        try {
+          ws.add(jsonEncode({'t': 'error', 'msg': 'Messaggio troppo grande'}));
+          ws.close();
+        } catch (_) {}
+        return;
+      }
       Map<String, dynamic> m;
       try {
-        m = jsonDecode(raw as String) as Map<String, dynamic>;
+        m = jsonDecode(raw) as Map<String, dynamic>;
       } catch (_) {
         return;
       }
@@ -210,8 +231,8 @@ class PartyHost with MiniNotifier {
       try {
         switch (t) {
           case 'join':
-            final id =
-                _onJoin(ws, (m['name'] as String?)?.trim(), m['id'] as String?);
+            final id = _onJoin(ws, (m['name'] as String?)?.trim(),
+                m['id'] as String?, m['token'] as String?);
             if (id == null) {
               ws.add(jsonEncode({
                 't': 'error',
@@ -227,7 +248,7 @@ class PartyHost with MiniNotifier {
             break;
           case 'start':
             if (playerId == null) return;
-            if (ownerId != null && playerId != ownerId) {
+            if (!_canControl(playerId!)) {
               _error(playerId!, 'Solo chi ha creato la stanza può iniziare');
             } else {
               startGame();
@@ -235,9 +256,11 @@ class PartyHost with MiniNotifier {
             break;
           case 'restart':
             if (playerId == null) return;
-            if (ownerId != null && playerId != ownerId) {
+            if (!_canControl(playerId!)) {
               _error(
                   playerId!, 'Solo chi ha creato la stanza può ricominciare');
+            } else if (game.phase != PartyPhase.over) {
+              _error(playerId!, 'La partita non è ancora finita');
             } else {
               restart();
             }
@@ -261,7 +284,10 @@ class PartyHost with MiniNotifier {
             _error(playerId!, 'Azione sconosciuta');
         }
       } catch (e) {
-        _error(playerId ?? '', '$e');
+        // Never forward a raw Dart exception (it names internal types/paths):
+        // log it host-side and tell the phone something a player can read.
+        lastError = '$e';
+        _error(playerId ?? '', 'Azione non valida');
       }
     }, onDone: () {
       if (playerId != null) _onLeave(playerId!);
@@ -270,19 +296,37 @@ class PartyHost with MiniNotifier {
     });
   }
 
+  /// Who may start or restart: the room owner when there is one (online), else
+  /// the device hosting the table (LAN). Any other phone is a guest.
+  bool _canControl(String playerId) {
+    final owner = ownerId ?? hostPlayerId;
+    if (owner == null) return false;
+    return playerId == owner;
+  }
+
   void _error(String playerId, String msg) {
     _sockets[playerId]?.add(jsonEncode({'t': 'error', 'msg': msg}));
   }
 
-  String? _onJoin(WebSocket ws, String? name, String? requestedId) {
-    // Reconnecting after a blip: the seat is still there.
+  String _newSeatToken() {
+    final bytes = List<int>.generate(16, (_) => _tokenRng.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  String? _onJoin(
+      WebSocket ws, String? name, String? requestedId, String? token) {
+    // Reconnecting after a blip: the seat is still there and the phone proves
+    // it owns it with the token it was handed at join time.
     if (requestedId != null && game.phase != PartyPhase.lobby) {
+      final expected = _seatTokens[requestedId];
+      if (expected == null || token == null || token != expected) return null;
       if (game.seat(requestedId) != null && game.reconnectPlayer(requestedId)) {
         _graceTimers.remove(requestedId)?.cancel();
         _sockets[requestedId] = ws;
         ws.add(jsonEncode({
           't': 'joined',
           'you': requestedId,
+          'token': expected,
           'owner': ownerId,
           'state': game.viewFor(requestedId),
         }));
@@ -292,14 +336,22 @@ class PartyHost with MiniNotifier {
       return null;
     }
     if (game.phase != PartyPhase.lobby) return null;
+    // A requested id is only honoured if this phone already owns that seat;
+    // otherwise a fresh id is issued, so nobody can sit down as somebody else.
+    String? wanted;
+    if (requestedId != null && _seatTokens[requestedId] == token) {
+      wanted = requestedId;
+    }
     final id =
-        requestedId ?? 'p${DateTime.now().microsecondsSinceEpoch % 1000000}';
+        wanted ?? 'p${DateTime.now().microsecondsSinceEpoch % 1000000}';
     if (!game.addPlayer(id, name ?? '')) return null;
+    final issued = _seatTokens[id] ??= _newSeatToken();
     if (_headless && ownerId == null) ownerId = id;
     _sockets[id] = ws;
     ws.add(jsonEncode({
       't': 'joined',
       'you': id,
+      'token': issued,
       'owner': ownerId,
       'state': game.viewFor(id),
     }));
@@ -315,6 +367,7 @@ class PartyHost with MiniNotifier {
     }
     if (game.phase == PartyPhase.lobby) {
       game.removePlayer(id);
+      _seatTokens.remove(id);
       _announceNow();
     } else {
       game.disconnectPlayer(id);
@@ -323,6 +376,7 @@ class PartyHost with MiniNotifier {
         _graceTimers.remove(id);
         if (_sockets.containsKey(id)) return; // it came back in time
         game.eliminate(id);
+        _seatTokens.remove(id);
         _broadcast();
       });
     }
@@ -344,15 +398,27 @@ class PartyHost with MiniNotifier {
 
   void startGame() {
     _pruneGhosts();
+    // A table below minPlayers cannot play: deal() would produce a broken match.
+    if (!game.canStart) {
+      notifyListeners();
+      return;
+    }
     game.deal();
     _broadcast();
   }
 
   void restart() {
     _pruneGhosts();
+    if (seatsTooFew) {
+      notifyListeners();
+      return;
+    }
     game.deal();
     _broadcast();
   }
+
+  /// After the ghost cleanup the table may be too small to play again.
+  bool get seatsTooFew => game.seats.length < game.minPlayers;
 
   /// Drops seats whose phone is gone: a new match must never wait for a device
   /// that is not connected any more.
@@ -363,6 +429,7 @@ class PartyHost with MiniNotifier {
         .toList();
     for (final id in ghosts) {
       _graceTimers.remove(id)?.cancel();
+      _seatTokens.remove(id);
       game.kickPlayer(id);
     }
   }

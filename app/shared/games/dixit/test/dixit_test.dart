@@ -892,4 +892,136 @@ void main() {
       expect(dixitTutorial.fact, isNotEmpty);
     });
   });
+
+  group('Dixit — posti abbandonati e input ostili', () {
+    test('un posto eliminato in scelta non blocca più il round', () {
+      final g = _table(3);
+      g.deal();
+      expect(g.narratore, 'p0');
+      expect(
+          g.intent('p0', 'racconto',
+              {'carta': g.mani['p0']!.first, 'testo': 'blu'}),
+          isNull);
+      expect(g.sub, kDixitScelta);
+      expect(g.intent('p1', 'scegli', {'carta': g.mani['p1']!.first}), isNull);
+      expect(g.publicView()['attesaScelte'], 1);
+      // p2 perde la connessione e la grazia scade: il round non lo aspetta più.
+      g.eliminate('p2');
+      expect(g.sub, kDixitVoto, reason: 'il tavolo si apre senza p2');
+      expect(g.publicView()['attesaScelte'], 0);
+      expect(g.tavolo.length, 2);
+      expect(g.publicView()['attesaVoti'], 1);
+      // Un posto eliminato non vota: il round si chiude con il voto di p1.
+      expect(g.intent('p2', 'voto', {'carta': g.tavolo.first}),
+          'Sei fuori dalla partita');
+      final voto = g.tavolo.firstWhere((c) => c != g.scelte['p1']);
+      expect(g.intent('p1', 'voto', {'carta': voto}), isNull);
+      expect(g.sub, kDixitRisultato);
+    });
+
+    test('un posto eliminato in voto chiude il round', () {
+      final g = _table(3);
+      g.deal();
+      expect(
+          g.intent('p0', 'racconto',
+              {'carta': g.mani['p0']!.first, 'testo': 'rosso'}),
+          isNull);
+      expect(g.intent('p1', 'scegli', {'carta': g.mani['p1']!.first}), isNull);
+      expect(g.intent('p2', 'scegli', {'carta': g.mani['p2']!.first}), isNull);
+      expect(g.sub, kDixitVoto);
+      final voto = g.tavolo.firstWhere((c) => c != g.scelte['p1']);
+      expect(g.intent('p1', 'voto', {'carta': voto}), isNull);
+      expect(g.publicView()['attesaVoti'], 1);
+      g.eliminate('p2');
+      expect(g.sub, kDixitRisultato);
+      expect(g.privateView('p2')['puoiVotare'], isFalse);
+      expect(g.privateView('p1')['puoiVotare'], isFalse);
+    });
+
+    test('un narratore eliminato passa la storia a un posto vivo', () {
+      final g = _table(3);
+      g.deal();
+      expect(g.narratore, 'p0');
+      g.eliminate('p0');
+      expect(g.narratore, 'p1');
+      expect(g.sub, kDixitRacconto);
+      expect(g.intent('p0', 'racconto', {'carta': 0, 'testo': 'x'}),
+          'Sei fuori dalla partita');
+      expect(
+          g.intent('p1', 'racconto',
+              {'carta': g.mani['p1']!.first, 'testo': 'verde'}),
+          isNull);
+      expect(g.sub, kDixitScelta);
+      // Il tavolo aspetta solo p2.
+      expect(g.publicView()['attesaScelte'], 1);
+    });
+
+    test('prossimo richiede un posto al tavolo', () {
+      final g = _table(3);
+      g.deal();
+      _giocaRound(g);
+      expect(g.sub, kDixitRisultato);
+      final round = g.round;
+      expect(g.intent('p9', 'prossimo'), 'Giocatore sconosciuto');
+      expect(g.intent('', 'prossimo'), 'Giocatore sconosciuto');
+      expect(g.round, round);
+      expect(g.sub, kDixitRisultato);
+      expect(g.intent('p1', 'prossimo'), isNull);
+      expect(g.round, round + 1);
+    });
+
+    test('una carta non finita o non intera non fa esplodere intent', () {
+      final g = _table(3);
+      g.deal();
+      _mani(g, {
+        'p0': [0, 1, 2],
+        'p1': [3, 4],
+        'p2': [5, 6]
+      });
+      for (final cattiva in <dynamic>[
+        double.infinity,
+        double.negativeInfinity,
+        double.nan,
+        2.7,
+        'inf',
+      ]) {
+        expect(
+            g.intent('p0', 'racconto', {'carta': cattiva, 'testo': 'blu'}),
+            'Carta non valida',
+            reason: 'carta $cattiva');
+      }
+      expect(g.sub, kDixitRacconto);
+      // Un double intero resta una carta valida (arriva così dal JSON).
+      expect(
+          g.intent('p0', 'racconto', {'carta': 2.0, 'testo': 'blu'}), isNull);
+      expect(g.sub, kDixitScelta);
+      for (final cattiva in <dynamic>[
+        double.infinity,
+        double.nan,
+        2.7,
+      ]) {
+        expect(g.intent('p1', 'scegli', {'carta': cattiva}), 'Carta non valida',
+            reason: 'carta $cattiva');
+      }
+      expect(g.scelte, isEmpty);
+    });
+
+    test('un posto eliminato non può raccontare, scegliere o votare', () {
+      final g = _table(3);
+      g.deal();
+      g.eliminate('p2');
+      expect(g.intent('p2', 'racconto', {'carta': 5, 'testo': 'x'}),
+          'Sei fuori dalla partita');
+      expect(g.intent('p2', 'scegli', {'carta': 5}),
+          'Sei fuori dalla partita');
+      expect(g.intent('p2', 'voto', {'carta': 5}), 'Sei fuori dalla partita');
+      expect(g.intent('p2', 'balla'), 'Sei fuori dalla partita');
+      // Le comprehension non aspettano più quel posto.
+      expect(
+          g.intent('p0', 'racconto',
+              {'carta': g.mani['p0']!.first, 'testo': 'blu'}),
+          isNull);
+      expect(g.deveScegliere.contains('p2'), isFalse);
+    });
+  });
 }

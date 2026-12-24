@@ -11,6 +11,7 @@ const Map<String, String> shNomiRuolo = {
 
 /// Nomi italiani dei poteri presidenziali.
 const Map<String, String> shPoteri = {
+  'sbircia': 'Sbircia le politiche',
   'indaga': 'Indagine',
   'esecuzione': 'Esecuzione',
 };
@@ -114,8 +115,12 @@ class SecretHitlerGame extends PartyGame {
   /// Le 2 politiche in mano al Cancelliere (segrete, fase 'legislativa2').
   final List<String> manoCancelliere = [];
 
-  /// Potere presidenziale in sospeso: 'indaga' | 'esecuzione'.
+  /// Potere presidenziale in sospeso: 'sbircia' | 'indaga' | 'esecuzione'.
   String? potere;
+
+  /// Le tre politiche in cima alla pila viste con il potere di sbirciata:
+  /// private del Presidente, svuotate appena il potere si chiude.
+  List<String> sbirciate = [];
 
   /// Chi è stato indagato (pubblico). L'esito è solo del Presidente.
   String? indagato;
@@ -164,6 +169,7 @@ class SecretHitlerGame extends PartyGame {
     cancelliere = null;
     cancellierePrecedente = null;
     potere = null;
+    sbirciate = [];
     indagato = null;
     vincitore = null;
     motivo = null;
@@ -210,6 +216,8 @@ class SecretHitlerGame extends PartyGame {
         return _indaga(playerId, args['bersaglio']);
       case 'esecuzione':
         return _esecuzione(playerId, args['bersaglio']);
+      case 'sbircia':
+        return _sbircia(playerId);
       default:
         return 'Azione sconosciuta';
     }
@@ -276,6 +284,7 @@ class SecretHitlerGame extends PartyGame {
 
   String? _scarta(String playerId, dynamic raw) {
     if (sub != 'legislativa') return 'Non è il momento di scartare';
+    if (seat(playerId)?.out == true) return 'Non sei più in gioco';
     if (playerId != presidente) return 'Solo il Presidente scarta una politica';
     if (manoPresidente.isEmpty) return 'Non hai politiche in mano';
     final i = _indicePolitica(manoPresidente, raw);
@@ -292,6 +301,7 @@ class SecretHitlerGame extends PartyGame {
 
   String? _promulga(String playerId, dynamic raw) {
     if (sub != 'legislativa2') return 'Non è il momento di promulgare';
+    if (seat(playerId)?.out == true) return 'Non sei più in gioco';
     if (playerId != cancelliere) {
       return 'Solo il Cancelliere promulga una politica';
     }
@@ -313,6 +323,7 @@ class SecretHitlerGame extends PartyGame {
     if (sub != 'potere' || potere != 'indaga') {
       return 'Non c\'è un\'indagine in corso';
     }
+    if (seat(playerId)?.out == true) return 'Non sei più in gioco';
     if (playerId != presidente) return 'Solo il Presidente può indagare';
     final tgt = raw == null ? '' : '$raw';
     if (tgt.isEmpty) return 'Scegli un giocatore da indagare';
@@ -333,6 +344,7 @@ class SecretHitlerGame extends PartyGame {
     if (sub != 'potere' || potere != 'esecuzione') {
       return 'Non c\'è un\'esecuzione in corso';
     }
+    if (seat(playerId)?.out == true) return 'Non sei più in gioco';
     if (playerId != presidente) {
       return 'Solo il Presidente può ordinare l\'esecuzione';
     }
@@ -347,6 +359,19 @@ class SecretHitlerGame extends PartyGame {
     if (ruoli[tgt] == 'hitler') {
       _fine('liberali', 'Hitler è stato giustiziato');
       return null;
+    }
+    _fineTurno();
+    return null;
+  }
+
+  /// Il Presidente ha guardato le tre politiche in cima: il potere si chiude.
+  String? _sbircia(String playerId) {
+    if (sub != 'potere' || potere != 'sbircia') {
+      return 'Non c\'è una sbirciata in corso';
+    }
+    if (seat(playerId)?.out == true) return 'Non sei più in gioco';
+    if (playerId != presidente) {
+      return 'Solo il Presidente può sbirciare le politiche';
     }
     _fineTurno();
     return null;
@@ -444,13 +469,32 @@ class SecretHitlerGame extends PartyGame {
       _fine('fascisti', 'Sei politiche fasciste');
       return false;
     }
-    if (conPotere) {
+    // Il potere si apre solo se il Presidente è ancora al tavolo: un seat
+    // uscito non può usarlo e il tavolo resterebbe fermo.
+    if (conPotere && !(seat(presidente ?? '')?.out ?? true)) {
+      // I poteri dipendono dalla plancia: con 5-6 giocatori la terza politica
+      // fascista fa sbirciare le tre in cima e la quarta fa indagare; da 7 in
+      // su la terza fa indagare e la quarta e la quinta fanno giustiziare.
+      final String? nuovo;
       if (fascisti == 3) {
-        potere = 'indaga';
+        nuovo = seats.length <= 6 ? 'sbircia' : 'indaga';
+      } else if (fascisti == 4) {
+        nuovo = seats.length <= 6 ? 'indaga' : 'esecuzione';
+      } else if (fascisti == 5) {
+        nuovo = 'esecuzione';
+      } else {
+        nuovo = null;
+      }
+      if (nuovo != null) {
+        potere = nuovo;
         sub = 'potere';
-      } else if (fascisti == 4 || fascisti == 5) {
-        potere = 'esecuzione';
-        sub = 'potere';
+        if (nuovo == 'sbircia') {
+          // Come per gli altri poteri: prima si rimescolano gli scarti, poi si
+          // guarda la cima della pila senza toccarla.
+          _rifornisci();
+          sbirciate = deck.take(3).toList(growable: false);
+          _nota('Il Presidente sbircia le tre politiche in cima alla pila.');
+        }
       }
     }
     return true;
@@ -474,6 +518,7 @@ class SecretHitlerGame extends PartyGame {
     cancellierePrecedente = cancelliere;
     cancelliere = null;
     potere = null;
+    sbirciate = [];
     manoPresidente.clear();
     manoCancelliere.clear();
     voti.clear();
@@ -509,6 +554,7 @@ class SecretHitlerGame extends PartyGame {
     sub = 'over';
     phase = PartyPhase.over;
     potere = null;
+    sbirciate = [];
     _nota(vinc == 'liberali'
         ? 'Vincono i Liberali: $perche.'
         : 'Vincono i Fascisti: $perche.');
@@ -540,6 +586,16 @@ class SecretHitlerGame extends PartyGame {
         sub = 'elezione';
         return;
       }
+      // Se sparisce il Presidente, il governo non può nascere: il voto si
+      // annulla e si ricomincia dal prossimo Presidente in gioco (altrimenti
+      // le tre politiche finirebbero in mano a un seat vuoto).
+      if (playerId == presidente) {
+        cancelliere = null;
+        voti.clear();
+        _prossimoPresidente();
+        sub = 'elezione';
+        return;
+      }
       if (active.isNotEmpty && active.every((e) => voti.containsKey(e.id))) {
         _chiudiVoto();
       }
@@ -550,6 +606,21 @@ class SecretHitlerGame extends PartyGame {
       manoCancelliere.clear();
       voti.clear();
       cancelliere = null;
+      potere = null;
+      sbirciate = [];
+      _prossimoPresidente();
+      sub = 'elezione';
+      return;
+    }
+    // Il Cancelliere eletto sparisce prima di ricevere le due politiche: le
+    // mani si buttano via e si torna a votare un governo nuovo.
+    if (sub == 'legislativa' && playerId == cancelliere) {
+      manoPresidente.clear();
+      manoCancelliere.clear();
+      voti.clear();
+      cancelliere = null;
+      potere = null;
+      sbirciate = [];
       _prossimoPresidente();
       sub = 'elezione';
       return;
@@ -560,12 +631,14 @@ class SecretHitlerGame extends PartyGame {
       voti.clear();
       cancelliere = null;
       potere = null;
+      sbirciate = [];
       _prossimoPresidente();
       sub = 'elezione';
       return;
     }
     if (sub == 'potere' && playerId == presidente) {
       potere = null;
+      sbirciate = [];
       _fineTurno();
     }
   }
@@ -672,6 +745,13 @@ class SecretHitlerGame extends PartyGame {
     }
     if (sub == 'legislativa2' && playerId == cancelliere) {
       view['mano'] = manoCancelliere.toList(growable: false);
+    }
+    // La sbirciata è solo del Presidente che la sta usando.
+    if (sub == 'potere' &&
+        potere == 'sbircia' &&
+        playerId == presidente &&
+        sbirciate.isNotEmpty) {
+      view['sbirciate'] = sbirciate.toList(growable: false);
     }
     return view;
   }

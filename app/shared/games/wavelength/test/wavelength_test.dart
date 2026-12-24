@@ -247,12 +247,15 @@ void main() {
       final pub = g.publicView();
       expect(pub['media'], isNull);
       expect(pub.containsKey('media'), isFalse);
-      expect(pub['stime'], {'p1': 30, 'p2': 40});
+      // The individual estimates are secret while the round is open: only the
+      // counts are public, otherwise the last estimator could steer the mean.
+      expect(pub.containsKey('stime'), isFalse);
       expect(pub['stimeRicevute'], 2);
       expect(pub['stimeAttese'], 3);
       expect(g.sub, 'stima');
       g.intent('p3', 'stima', {'valore': 50});
       expect(g.publicView()['media'], 40);
+      expect(g.publicView()['stime'], {'p1': 30, 'p2': 40, 'p3': 50});
       expect(g.sub, 'risultato');
     });
   });
@@ -482,21 +485,148 @@ void main() {
       expect(g.privateView(psychic).containsKey('bersaglio'), isFalse);
     });
 
-    test('the individual estimates are public, the mean is not', () {
+    test('the individual estimates stay secret until the round is resolved', () {
       final g = _table(4);
       g.deal();
       g.intent('p0', 'indizio', {'testo': 'x'});
       g.intent('p1', 'stima', {'valore': 30});
       final pub = g.publicView();
-      expect(pub['stime'], {'p1': 30});
+      expect(pub.containsKey('stime'), isFalse);
       expect(pub.containsKey('media'), isFalse);
       expect(pub.containsKey('bersaglio'), isFalse);
-      // A player's own estimate is in their private view too.
+      // A player's own estimate is in their private view, and nobody else's.
       expect(g.privateView('p1')['miaStima'], 30);
       expect(g.privateView('p2')['miaStima'], isNull);
       expect(g.privateView('p1')['possoStimare'], false);
       expect(g.privateView('p2')['possoStimare'], true);
       expect(g.privateView('p0')['possoStimare'], false);
+    });
+  });
+
+  group('Wavelength — posti abbandonati e input ostili', () {
+    test('eliminare l\'ultimo estimatore mancante risolve il round', () {
+      final g = _table(3);
+      g.deal();
+      g.bersaglio = 40;
+      expect(g.intent('p0', 'indizio', {'testo': 'in mezzo'}), isNull);
+      expect(g.intent('p1', 'stima', {'valore': 30}), isNull);
+      expect(g.sub, 'stima');
+      expect(g.publicView()['stimeAttese'], 2);
+      expect(g.publicView()['stimeRicevute'], 1);
+      // p2 sparisce: il round non resta appeso in `stima`.
+      g.eliminate('p2');
+      expect(g.sub, 'risultato');
+      expect(g.media, 30);
+      expect(g.lastResult!['distanza'], 10);
+      expect(g.lastResult!['punti'], 3);
+      expect(g.publicView()['bersaglio'], 40);
+      expect(g.intent('p1', 'prossimo'), isNull);
+      expect(g.round, 2);
+    });
+
+    test('se l\'indovino sparisce, il ruolo passa a un posto vivo', () {
+      final g = _table(3);
+      g.deal();
+      expect(g.indovino, 'p0');
+      g.eliminate('p0');
+      expect(g.sub, 'indizio');
+      expect(g.indovino, 'p1');
+      expect(g.publicView()['indovino'], 'p1');
+      // Il nuovo indovino vede il cuneo e può scrivere l'indizio.
+      expect(g.privateView('p1')['bersaglio'], g.bersaglio);
+      expect(g.privateView('p1')['possoIndiziare'], true);
+      expect(g.privateView('p2')['possoIndiziare'], false);
+      expect(g.intent('p1', 'indizio', {'testo': 'un esempio'}), isNull);
+      expect(g.sub, 'stima');
+      expect(g.intent('p2', 'stima', {'valore': 50}), isNull);
+      expect(g.sub, 'risultato');
+    });
+
+    test('un indovino sparito senza preavviso non blocca l\'indizio', () {
+      final g = _table(3);
+      g.deal();
+      // Stato in cui l'indovino è già fuori (nessun hook chiamato).
+      g.seat('p0')!.out = true;
+      expect(g.intent('p1', 'indizio', {'testo': 'ciao'}), isNull);
+      expect(g.indovino, 'p1');
+      expect(g.sub, 'stima');
+      expect(g.indovino, isNot('p0'));
+    });
+
+    test('un posto eliminato non stima', () {
+      final g = _table(4);
+      g.deal();
+      expect(g.intent('p0', 'indizio', {'testo': 'x'}), isNull);
+      expect(g.intent('p1', 'stima', {'valore': 20}), isNull);
+      g.eliminate('p2');
+      expect(g.intent('p2', 'stima', {'valore': 30}), 'Sei fuori dalla partita');
+      expect(g.stime.containsKey('p2'), isFalse);
+      expect(g.sub, 'stima');
+      expect(g.intent('p9', 'stima', {'valore': 30}), 'Giocatore sconosciuto');
+      expect(g.intent('p3', 'stima', {'valore': 30}), isNull);
+      expect(g.sub, 'risultato');
+      expect(g.media, 25, reason: 'la stima del posto eliminato non entra');
+    });
+
+    test('le stime restano segrete finché il round non è risolto', () {
+      final g = _table(4);
+      g.deal();
+      expect(g.intent('p0', 'indizio', {'testo': 'x'}), isNull);
+      expect(g.intent('p1', 'stima', {'valore': 60}), isNull);
+      expect(g.intent('p2', 'stima', {'valore': 20}), isNull);
+      expect(jsonEncode(g.publicView()).contains('"stime"'), isFalse);
+      expect(g.publicView()['stimeRicevute'], 2);
+      expect(g.publicView()['stimeAttese'], 3);
+      expect(g.privateView('p2')['miaStima'], 20);
+      expect(g.privateView('p3')['miaStima'], isNull);
+      expect(g.intent('p3', 'stima', {'valore': 40}), isNull);
+      expect(g.publicView()['stime'], {'p1': 60, 'p2': 20, 'p3': 40});
+      expect(g.publicView()['media'], 40);
+    });
+
+    test('stime non finite o non intere non fanno esplodere intent', () {
+      final g = _table(3);
+      g.deal();
+      expect(g.intent('p0', 'indizio', {'testo': 'x'}), isNull);
+      for (final cattiva in <dynamic>[
+        double.infinity,
+        double.negativeInfinity,
+        double.nan,
+        12.5,
+        'Infinity',
+        'NaN',
+        'boh',
+      ]) {
+        expect(g.intent('p1', 'stima', {'valore': cattiva}),
+            contains('Stima non valida'),
+            reason: 'stima $cattiva');
+      }
+      expect(g.stime, isEmpty);
+      expect(g.intent('p1', 'stima', {'valore': '40'}), isNull);
+      expect(g.stime['p1'], 40);
+    });
+
+    test('l\'indovino gira fra i posti vivi, senza salti né doppioni', () {
+      final g = _table(4);
+      g.deal();
+      expect(g.indovino, 'p0');
+      g.bersaglio = 100; // stime a 0 -> 0 punti: la partita continua
+      _round(g, valore: 0);
+      expect(g.intent('p1', 'prossimo'), isNull);
+      expect(g.indovino, 'p1');
+      // p0 sparisce quando il ruolo è già passato a p1.
+      g.eliminate('p0');
+      _round(g, valore: 0);
+      expect(g.intent('p2', 'prossimo'), isNull);
+      expect(g.indovino, 'p2', reason: 'il primo vivo dopo p1');
+      g.bersaglio = 100;
+      _round(g, valore: 0);
+      expect(g.intent('p2', 'prossimo'), isNull);
+      expect(g.indovino, 'p3');
+      g.bersaglio = 100;
+      _round(g, valore: 0);
+      expect(g.intent('p2', 'prossimo'), isNull);
+      expect(g.indovino, 'p1', reason: 'giro completo sui tre posti vivi');
     });
   });
 }

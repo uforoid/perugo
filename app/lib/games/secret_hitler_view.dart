@@ -22,6 +22,7 @@ const Map<String, String> _descrizioniRuolo = {
 const Map<String, String> _nomiPotere = {
   'indaga': 'Indagine',
   'esecuzione': 'Esecuzione',
+  'sbircia': 'Sbirciata',
 };
 
 List<String> _lista(dynamic v) =>
@@ -722,7 +723,54 @@ class SecretHitlerView extends StatelessWidget {
       ));
     }
 
-    if (sub == 'potere' && presIsMe) {
+    if (sub == 'potere' && presIsMe && potere == 'sbircia') {
+      // Spying the top three policies of the deck: no target to pick, just
+      // look at them (only the President sees them) and confirm.
+      final carte = _lista(c.me['sbirciate']);
+      final fasciste = carte.where((e) => e == 'fascista').length;
+      final liberali = carte.where((e) => e == 'liberale').length;
+      children.add(Text(
+        'Sbirci le prossime tre leggi: $fasciste fasciste, $liberali liberali',
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 12, color: Colors.white60),
+      ));
+      children.add(const SizedBox(height: 8));
+      children.add(Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (final e in carte)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Container(
+                width: 58,
+                height: 78,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: e == 'fascista'
+                      ? Colors.redAccent.withValues(alpha: 0.85)
+                      : const Color(0xFFE8E2D0),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Icon(
+                  e == 'fascista' ? Icons.gavel : Icons.balance,
+                  color: e == 'fascista' ? Colors.white : Colors.black87,
+                  size: 26,
+                ),
+              ),
+            ),
+        ],
+      ));
+      children.add(const SizedBox(height: 10));
+      children.add(PartyButton(
+        label: 'Ho visto, copri la pila',
+        icon: Icons.visibility_off,
+        accent: accent,
+        onPressed: () => c.onIntent('sbircia'),
+      ));
+    }
+
+    if (sub == 'potere' && presIsMe && potere != 'sbircia') {
       final vivi = c.seats
           .where((s) => s['out'] != true && s['id'] != c.myId)
           .map((s) => '${s['id']}')

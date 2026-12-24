@@ -18,8 +18,10 @@ Chi scopre tutte le proprie parole vince. Si gioca in **4–8 giocatori**.
    due capitani vedono la chiave: per gli agenti le carte coperte sono tutte
    uguali.
 3. **L'indizio** — Comincia il capitano dei Blu. Nel suo turno il capitano
-   scrive **una sola parola** e un **numero maggiore di zero**: la parola deve
-   richiamare le proprie carte, il numero dice quante. Per esempio "animale 2".
+   scrive **una sola parola** (al massimo 40 caratteri) e un **numero maggiore
+   di zero**, mai più grande delle carte che restano alla sua squadra: la parola
+   deve richiamare le proprie carte, il numero dice quante. Per esempio
+   "animale 2".
 4. **Indovinare** — Gli agenti della squadra di turno (anche il capitano può
    toccare) scelgono una carta coperta per volta. Il numero dell'indizio serve
    a contare: si hanno a disposizione **numero + 1 tentativi**.
@@ -39,6 +41,8 @@ Chi scopre tutte le proprie parole vince. Si gioca in **4–8 giocatori**.
 - Il **capitano non può indovinare al posto degli agenti**? Sì che può: durante
   il turno della sua squadra ogni membro, capitano compreso, può toccare una
   carta. Solo il capitano però può dare l'indizio.
+- Se il **capitano sparisce** (telefono perso) la squadra non resta bloccata: il
+  primo compagno ancora in gioco prende il suo posto e vede la chiave.
 - Il numero dell'indizio **non è un obbligo**: puoi fermarti prima. Serve a
   dare un tetto ai tentativi, non un minimo.
 - Puoi anche indovinare una carta in più rispetto al numero: per questo i

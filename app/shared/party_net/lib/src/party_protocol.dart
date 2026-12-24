@@ -25,10 +25,18 @@ const String kPartyServerBaseUrl = String.fromEnvironment(
 /// Path prefix the server is mounted on.
 const String kPartyPath = '/party';
 
+/// Development escape hatch: allow a plain `http://` room server. Off by
+/// default, so a release build only talks to the online service over TLS.
+/// Enable it on the command line together with PARTY_SERVER:
+///   --dart-define=PARTY_SERVER=http://10.0.2.2:47850/party
+///   --dart-define=ALLOW_INSECURE_ONLINE=true
+const bool kAllowInsecureOnline =
+    bool.fromEnvironment('ALLOW_INSECURE_ONLINE');
+
 /// Letters used for room codes: no I, O, 0 or 1.
 const String kPartyRoomCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
-const int kPartyRoomCodeLength = 4;
+const int kPartyRoomCodeLength = 5;
 
 /// Magic prefix of a LAN announcement packet.
 const String kPartyMagic = 'PARTY-LAN/1';

@@ -356,6 +356,34 @@ void main() {
       expect(g.sub, 'turn');
     });
 
+    test('un bersaglio del tipo sbagliato viene rifiutato, non lancia', () {
+      final g = _tavolo(3);
+      g.deal();
+      _monete(g, 'p0', 7);
+      for (final tipo in ['colpo', 'assassinio', 'ruba']) {
+        for (final cattivo in <dynamic>[1, ['p1'], {'id': 'p1'}, true, 2.5]) {
+          String? err;
+          expect(
+              () => err = g.intent('p0', 'azione',
+                  {'tipo': tipo, 'bersaglio': cattivo}),
+              returnsNormally,
+              reason: '$tipo con $cattivo');
+          expect(err, isA<String>(), reason: '$tipo con $cattivo');
+          expect(err, isNotEmpty, reason: '$tipo con $cattivo');
+        }
+      }
+      // nessun effetto collaterale: monete intatte, nessuna azione aperta
+      expect(g.monete['p0'], 7);
+      expect(g.sub, 'turn');
+      expect(g.azione, isNull);
+      expect(g.turn, 'p0');
+      // e con il bersaglio giusto l'azione parte ancora
+      expect(g.intent('p0', 'azione', {'tipo': 'colpo', 'bersaglio': 'p1'}),
+          isNull);
+      expect(g.sub, 'perdi');
+      expect(g.waiting, 'p1');
+    });
+
     test('un giocatore già fuori non può essere preso di mira', () {
       final g = _tavolo(3);
       g.deal();
@@ -774,6 +802,45 @@ void main() {
       g.eliminate('p1');
       expect(g.phase, PartyPhase.over);
       expect(g.publicView()['result'], 'p2');
+    });
+
+    test('se sparisce chi sta facendo lo Scambio la partita va avanti', () {
+      final g = _tavolo(3);
+      g.deal();
+      _mano(g, 'p0', ['ambasciatore', 'contessa']);
+      _mano(g, 'p1', ['killer', 'killer']);
+      _mano(g, 'p2', ['killer', 'killer']);
+      _rifornisci(g);
+      expect(g.intent('p0', 'azione', {'tipo': 'scambio'}), isNull);
+      expect(g.intent('p1', 'passa'), isNull);
+      expect(g.intent('p2', 'passa'), isNull);
+      expect(g.sub, 'scambio');
+      g.eliminate('p0');
+      expect(g.seat('p0')!.out, isTrue);
+      expect(g.sub, 'turn');
+      expect(g.turn, isNot('p0'));
+      expect(g.seat(g.waiting!)!.out, isFalse);
+      _giocaFinoAllaFine(g);
+    });
+
+    test('se sparisce chi deve perdere un\'influenza la partita va avanti', () {
+      final g = _tavolo(3);
+      g.deal();
+      _mano(g, 'p0', ['killer', 'contessa']);
+      _mano(g, 'p1', ['contessa', 'duca']);
+      _mano(g, 'p2', ['duca', 'killer']);
+      _rifornisci(g);
+      _monete(g, 'p0', 7);
+      expect(g.intent('p0', 'azione', {'tipo': 'colpo', 'bersaglio': 'p1'}),
+          isNull);
+      expect(g.sub, 'perdi');
+      expect(g.waiting, 'p1');
+      g.eliminate('p1');
+      expect(g.seat('p1')!.out, isTrue);
+      expect(g.sub, 'turn');
+      expect(g.turn, isNot('p1'));
+      expect(g.seat(g.waiting!)!.out, isFalse);
+      _giocaFinoAllaFine(g);
     });
   });
 }

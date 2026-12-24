@@ -197,10 +197,24 @@ class WavelengthGame extends PartyGame {
         ..shuffle(rng);
     }
     carta = wavelengthCards[_deck.removeLast()];
-    // The psychic rotates by seat: round 1 -> first seat, round 2 -> the next…
-    final order = seats.where((s) => !s.out).toList(growable: false);
-    final list = order.isEmpty ? seats : order;
-    indovino = list.isEmpty ? null : list[(round - 1) % list.length].id;
+    // The psychic rotates by seat: each round the role steps to the next live
+    // seat clockwise after the previous psychic (never twice in a row, and no
+    // jump when somebody drops out).
+    indovino = _prossimoIndovino();
+  }
+
+  /// The next live seat after the current psychic; the current psychic is kept
+  /// so the rotation does not depend on the absolute round number.
+  String? _prossimoIndovino() {
+    if (seats.isEmpty) return null;
+    final corrente = indovino;
+    final i = corrente == null ? -1 : seats.indexWhere((s) => s.id == corrente);
+    final base = i < 0 ? -1 : i;
+    for (var k = 1; k <= seats.length; k++) {
+      final s = seats[(base + k) % seats.length];
+      if (!s.out) return s.id;
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------- intents ---
@@ -209,6 +223,9 @@ class WavelengthGame extends PartyGame {
   String? intent(String playerId, String name,
       [Map<String, dynamic> args = const {}]) {
     if (phase == PartyPhase.lobby) return 'La partita non è ancora iniziata';
+    final s = seat(playerId);
+    if (s == null) return 'Giocatore sconosciuto';
+    if (s.out) return 'Sei fuori dalla partita';
     switch (name) {
       case 'indizio':
         return _giveClue(playerId, args['testo']);
@@ -224,7 +241,12 @@ class WavelengthGame extends PartyGame {
   String? _giveClue(String playerId, dynamic raw) {
     if (phase == PartyPhase.over) return 'La partita è finita';
     if (sub != 'indizio') return 'L\'indizio è già stato dato';
-    if (playerId != indovino) return 'Solo l\'indovino può dare l\'indizio';
+    if (playerId != indovino) {
+      // If the psychic dropped out, the role passes to the first live seat that
+      // tries to give the clue: otherwise the round could never start.
+      if (!_indovinoAssente) return 'Solo l\'indovino può dare l\'indizio';
+      indovino = playerId;
+    }
     final testo = raw == null ? '' : '$raw'.trim();
     if (testo.isEmpty) return 'Scrivi un indizio';
     if (testo.length > maxClueLength) {
@@ -238,7 +260,9 @@ class WavelengthGame extends PartyGame {
   String? _estimate(String playerId, dynamic raw) {
     if (phase == PartyPhase.over) return 'La partita è finita';
     if (sub != 'stima') return 'Non è il momento di stimare';
-    if (seat(playerId) == null) return 'Giocatore sconosciuto';
+    final s = seat(playerId);
+    if (s == null) return 'Giocatore sconosciuto';
+    if (s.out) return 'Sei fuori dalla partita';
     if (playerId == indovino) return 'L\'indovino non stima';
     final valore = _asInt(raw);
     if (valore == null) return 'Stima non valida: serve un numero da 0 a 100';
@@ -247,6 +271,32 @@ class WavelengthGame extends PartyGame {
     stime[playerId] = valore;
     if (_tutteLeStime()) _resolve();
     return null;
+  }
+
+  /// A seat dropped out. If the round was only waiting for its estimate, the
+  /// round resolves now instead of staying stuck in `stima`; if the psychic is
+  /// the one who vanished, the role (and with it the wedge) passes to the next
+  /// live seat, so the round can still be played.
+  @override
+  void eliminate(String playerId) {
+    final s = seat(playerId);
+    super.eliminate(playerId);
+    if (s == null) return;
+    if (phase != PartyPhase.playing || svelato) return;
+    if (sub == 'indizio' && playerId == indovino) {
+      final nuovo = _prossimoIndovino();
+      if (nuovo != null) indovino = nuovo;
+    }
+    if (sub == 'stima' && _tutteLeStime()) _resolve();
+  }
+
+  /// True while the psychic seat is empty or gone: in that case the clue is
+  /// taken by whoever is still at the table.
+  bool get _indovinoAssente {
+    final i = indovino;
+    if (i == null) return true;
+    final s = seat(i);
+    return s == null || s.out;
   }
 
   String? _nextRound() {
@@ -261,6 +311,7 @@ class WavelengthGame extends PartyGame {
   int? _asInt(dynamic raw) {
     if (raw is int) return raw;
     if (raw is num) {
+      if (!raw.isFinite) return null;
       return raw == raw.roundToDouble() ? raw.toInt() : null;
     }
     final s = raw == null ? '' : '$raw'.trim();
@@ -268,7 +319,7 @@ class WavelengthGame extends PartyGame {
     final i = int.tryParse(s);
     if (i != null) return i;
     final d = double.tryParse(s);
-    if (d == null || d != d.roundToDouble()) return null;
+    if (d == null || !d.isFinite || d != d.roundToDouble()) return null;
     return d.toInt();
   }
 
@@ -338,10 +389,11 @@ class WavelengthGame extends PartyGame {
       'indovino': indovino,
       'carta': c == null ? null : c.toJson(),
       'indizio': indizio.isEmpty ? null : indizio,
-      // Individual estimates are open information (the dial is placed in the
-      // open in the real game). The mean — and with it the target — only shows
-      // up once everybody has voted.
-      'stime': Map<String, int>.from(stime),
+      // The individual estimates stay secret until the round is resolved: the
+      // last estimator must not be able to steer the mean. Only the counts are
+      // public while the round is open; each player sees their own estimate in
+      // their private view.
+      if (svelato) 'stime': Map<String, int>.from(stime),
       'stimeAttese': estimatori.length,
       'stimeRicevute': stime.length,
       if (svelato) 'media': media,
@@ -366,15 +418,19 @@ class WavelengthGame extends PartyGame {
   @override
   Map<String, dynamic> privateView(String playerId) {
     final sonoIndovino = playerId == indovino;
-    final vivo = seat(playerId) != null;
+    final mio = seat(playerId);
+    final vivo = mio != null && !mio.out;
+    final possoIndiziare = phase == PartyPhase.playing &&
+        sub == 'indizio' &&
+        vivo &&
+        (sonoIndovino || _indovinoAssente);
     return {
       // The wedge is the psychic's secret: it travels only to their phone, and
       // only until the round is revealed.
       if (sonoIndovino && !svelato) 'bersaglio': bersaglio,
       'sonoIndovino': sonoIndovino,
       'miaStima': stime[playerId],
-      'possoIndiziare':
-          phase == PartyPhase.playing && sub == 'indizio' && sonoIndovino,
+      'possoIndiziare': possoIndiziare,
       'possoStimare': phase == PartyPhase.playing &&
           sub == 'stima' &&
           vivo &&

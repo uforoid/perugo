@@ -35,7 +35,10 @@ class Phone {
   Phone(this.ws) {
     ws.listen((raw) {
       final m = jsonDecode(raw as String) as Map<String, dynamic>;
-      if (m['t'] == 'joined') you = m['you'] as String?;
+      if (m['t'] == 'joined') {
+        you = m['you'] as String?;
+        token = (m['token'] as String?) ?? token;
+      }
       if (m['t'] == 'state' || m['t'] == 'joined') {
         state = Map<String, dynamic>.from(m['state'] as Map);
       }
@@ -45,6 +48,7 @@ class Phone {
 
   final WebSocket ws;
   String? you;
+  String? token;
   Map<String, dynamic>? state;
   final List<String> errors = [];
 
@@ -219,7 +223,12 @@ void main() {
     // Same id -> same seat, still holding its dice.
     final back = await WebSocket.connect('$wsBase/ws?code=$code');
     final p = Phone(back);
-    p.send({'t': 'join', 'name': 'Anna', 'id': seatId});
+    p.send({
+      't': 'join',
+      'name': 'Anna',
+      'id': seatId,
+      'token': guest.token,
+    });
     await p.waitUntil(() => p.you != null, 'rejoined');
     expect(p.you, seatId);
     expect(p.game.players.firstWhere((q) => q.id == seatId).dice, 5);

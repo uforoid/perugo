@@ -80,6 +80,10 @@ class OnuwGame extends PartyGame {
   /// Secondi di discussione del giorno.
   static const int durataGiorno = 300;
 
+  /// Secondi concessi a ogni passo della notte prima che il tavolo lo salti:
+  /// un attore che non conferma mai non deve congelare la notte.
+  static const int durataPasso = 60;
+
   /// Valore convenzionale per "nessuno".
   static const String nessuno = 'nessuno';
 
@@ -130,6 +134,9 @@ class OnuwGame extends PartyGame {
 
   /// Tempo rimasto per la discussione.
   Duration timeLeft = Duration(seconds: durataGiorno);
+
+  /// Tempo rimasto al passo della notte in corso.
+  Duration notteLeft = const Duration(seconds: durataPasso);
 
   /// Esito finale, esposto in [publicView] solo a partita conclusa.
   Map<String, dynamic>? result;
@@ -183,10 +190,14 @@ class OnuwGame extends PartyGame {
     result = null;
     passoIdx = 0;
     timeLeft = const Duration(seconds: durataGiorno);
+    notteLeft = const Duration(seconds: durataPasso);
 
-    final mazzo = mazzoPer(seats.length);
-    final perSedili = mazzo.sublist(0, seats.length)..shuffle(rng);
-    final perCentro = mazzo.sublist(seats.length)..shuffle(rng);
+    // Il mazzo si mescola una volta sola e poi si taglia: così anche il centro
+    // può contenere ruoli speciali e la sbirciata del veggente (o lo scambio
+    // dell'ubriaco) vale davvero qualcosa.
+    final mazzo = mazzoPer(seats.length)..shuffle(rng);
+    final perSedili = mazzo.sublist(0, seats.length);
+    final perCentro = mazzo.sublist(seats.length);
 
     for (var i = 0; i < seats.length; i++) {
       final s = seats[i];
@@ -221,6 +232,7 @@ class OnuwGame extends PartyGame {
 
   void _avviaPasso() {
     attoriCorrenti.clear();
+    notteLeft = const Duration(seconds: durataPasso);
     if (passoIdx >= passi.length) return;
     final ruolo = ruoloDelPasso[passi[passoIdx]]!;
     for (final s in seats) {
@@ -405,6 +417,7 @@ class OnuwGame extends PartyGame {
     agiti.clear();
     votanti.clear();
     timeLeft = const Duration(seconds: durataGiorno);
+    notteLeft = const Duration(seconds: durataPasso);
   }
 
   String? _votaOra(String playerId) {
@@ -507,13 +520,43 @@ class OnuwGame extends PartyGame {
 
   @override
   void tick(Duration dt) {
-    if (phase != PartyPhase.playing || sub != 'giorno') return;
+    if (phase != PartyPhase.playing) return;
     if (dt <= Duration.zero) return;
+    if (sub == 'notte') {
+      _tickNotte(dt);
+      return;
+    }
+    if (sub != 'giorno') return;
     timeLeft -= dt;
     if (timeLeft <= Duration.zero) {
       timeLeft = Duration.zero;
       _vaiAlVoto();
     }
+  }
+
+  /// Consuma il tempo della notte: ogni passo ha la sua scadenza e, quando
+  /// finisce, chi non ha ancora detto 'fatto' viene dato per pronto e la notte
+  /// va avanti. Il tempo che avanza passa al passo successivo.
+  void _tickNotte(Duration dt) {
+    var resto = dt;
+    while (resto > Duration.zero &&
+        sub == 'notte' &&
+        phase == PartyPhase.playing) {
+      if (notteLeft > resto) {
+        notteLeft -= resto;
+        return;
+      }
+      resto -= notteLeft;
+      notteLeft = Duration.zero;
+      _passoScaduto();
+    }
+  }
+
+  /// Scadenza del passo: gli attori che non hanno confermato vengono saltati.
+  void _passoScaduto() {
+    if (sub != 'notte') return;
+    fatti.addAll(attori());
+    _controllaPasso();
   }
 
   // -------------------------------------------------------------- fughe ---

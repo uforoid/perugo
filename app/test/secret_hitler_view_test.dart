@@ -42,6 +42,7 @@ List<Map<String, dynamic>> _players() => [
 Map<String, dynamic> _view({
   String sub = 'elezione',
   bool over = false,
+  List<String> sbirciate = const [],
   String? presidente = 'a',
   String? cancelliere,
   int liberali = 2,
@@ -96,6 +97,7 @@ Map<String, dynamic> _view({
     'me': <String, dynamic>{
       ...meBase,
       if (mano.isNotEmpty) 'mano': mano,
+      if (sbirciate.isNotEmpty) 'sbirciate': sbirciate,
     },
   };
 }
@@ -357,6 +359,32 @@ void main() {
     expect(find.text('Non conosci nessuno: ascolta, conta le politiche, vota.'),
         findsOneWidget);
     expect(find.text('Le tue indagini'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('il potere di Sbirciata mostra le tre leggi e si chiude',
+      (tester) async {
+    final inviati = <String>[];
+    await _pump(
+      tester,
+      _ctx(
+        _view(
+          sub: 'potere',
+          potere: 'sbircia',
+          sbirciate: const ['fascista', 'liberale', 'fascista'],
+        ),
+        onIntent: (n, a) => inviati.add(n),
+      ),
+    );
+    expect(find.text('Tocca a te: Sbirciata'), findsOneWidget);
+    expect(
+        find.text('Sbirci le prossime tre leggi: 2 fasciste, 1 liberali'),
+        findsOneWidget);
+    // Nessun bersaglio da scegliere: solo il pulsante di conferma.
+    expect(find.text('Anna (tu)'), findsNothing);
+    await tester.tap(find.text('Ho visto, copri la pila'));
+    await _settle(tester);
+    expect(inviati, ['sbircia']);
     expect(tester.takeException(), isNull);
   });
 }

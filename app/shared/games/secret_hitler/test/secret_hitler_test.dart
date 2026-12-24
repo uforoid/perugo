@@ -499,8 +499,8 @@ void main() {
       expect(g.sub, 'elezione');
     });
 
-    test('la 3ª politica fascista apre l\'Indagine', () {
-      final g = _tavolo(6);
+    test('con 7 giocatori la 3ª politica fascista apre l\'Indagine', () {
+      final g = _tavolo(7);
       g.deal();
       _quasi(g, fascisti: 2);
       _mazzo(g, ['fascista', 'fascista', 'fascista']);
@@ -512,8 +512,55 @@ void main() {
       expect(g.publicView()['attesa'], g.presidente);
     });
 
-    test('l\'Indagine distingue fascista da liberale, non Hitler', () {
+    test('con 5-6 giocatori la 3ª politica fascista fa sbirciare la pila', () {
       final g = _tavolo(6);
+      g.deal();
+      _quasi(g, fascisti: 2);
+      _mazzo(g, ['fascista', 'fascista', 'fascista']);
+      _governo(g);
+      expect(g.fascisti, 3);
+      expect(g.sub, 'potere');
+      expect(g.potere, 'sbircia');
+      expect(g.publicView()['potere'], 'sbircia');
+      expect(g.publicView()['attesa'], g.presidente);
+      // Il Presidente vede le tre in cima, il resto del tavolo no.
+      final pres = g.presidente!;
+      final cima = g.deck.take(3).toList(growable: false);
+      expect(cima.length, 3);
+      expect(_lista(g.privateView(pres)['sbirciate']), cima);
+      for (final s in g.seats) {
+        if (s.id == pres) continue;
+        expect(g.privateView(s.id).containsKey('sbirciate'), isFalse,
+            reason: 'sbirciate in ${s.id}');
+        expect(jsonEncode(g.viewFor(s.id)).contains('sbirciate'), isFalse);
+      }
+      expect(jsonEncode(g.publicView()).contains('sbirciate'), isFalse);
+      // Solo il Presidente chiude il potere, e la pila non è stata toccata.
+      final altro = g.seats.firstWhere((s) => s.id != pres).id;
+      expect(g.intent(altro, 'sbircia'), 'Solo il Presidente può sbirciare le politiche');
+      expect(g.intent(pres, 'indaga', {'bersaglio': altro}),
+          'Non c\'è un\'indagine in corso');
+      expect(g.intent(pres, 'sbircia'), isNull);
+      expect(g.sub, 'elezione');
+      expect(g.potere, isNull);
+      expect(g.deck.take(3).toList(growable: false), cima,
+          reason: 'la sbirciata non consuma politiche');
+      expect(g.privateView(pres).containsKey('sbirciate'), isFalse);
+    });
+
+    test('con 5-6 giocatori la 4ª politica fascista apre l\'Indagine', () {
+      final g = _tavolo(6);
+      g.deal();
+      _quasi(g, fascisti: 3);
+      _mazzo(g, ['fascista', 'fascista', 'fascista']);
+      _governo(g);
+      expect(g.fascisti, 4);
+      expect(g.sub, 'potere');
+      expect(g.potere, 'indaga');
+    });
+
+    test('l\'Indagine distingue fascista da liberale, non Hitler', () {
+      final g = _tavolo(7);
       g.deal();
       _quasi(g, fascisti: 2);
       _mazzo(g, ['fascista', 'fascista', 'fascista']);
@@ -610,7 +657,7 @@ void main() {
     });
 
     test('giustiziare Hitler fa vincere subito i Liberali', () {
-      final g = _tavolo(6);
+      final g = _tavolo(7);
       g.deal();
       _quasi(g, fascisti: 3);
       _mazzo(g, ['fascista', 'fascista', 'fascista']);
@@ -770,6 +817,141 @@ void main() {
   });
 
   // --------------------------------------------------------------------------
+  group('Secret Hitler — seat che spariscono', () {
+    test('il Presidente che sparisce durante il voto non blocca il tavolo', () {
+      final g = _tavolo(6);
+      g.deal();
+      _nomina(g);
+      expect(g.sub, 'voto');
+      final pres = g.presidente!;
+      expect(g.intent(pres, 'voto', {'si': true}), isNull);
+      g.eliminate(pres);
+      // Il governo non può nascere: si torna a votare un Presidente nuovo.
+      expect(g.sub, 'elezione');
+      expect(g.cancelliere, isNull);
+      expect(g.voti, isEmpty);
+      expect(g.manoPresidente, isEmpty);
+      expect(g.privateView(pres).containsKey('mano'), isFalse);
+      expect(g.presidente, isNot(pres));
+      expect(g.seat(g.presidente!)!.out, isFalse);
+      expect(g.publicView()['attesa'], g.presidente);
+      _tavoloNonBloccato(g);
+    });
+
+    test('il Cancelliere che sparisce in sessione legislativa non blocca', () {
+      final g = _tavolo(6);
+      g.deal();
+      _nomina(g);
+      _vota(g);
+      expect(g.sub, 'legislativa');
+      final pres = g.presidente!;
+      final canc = g.cancelliere!;
+      g.eliminate(canc);
+      expect(g.sub, 'elezione');
+      expect(g.cancelliere, isNull);
+      expect(g.manoPresidente, isEmpty,
+          reason: 'le politiche non restano in mano a nessuno');
+      expect(g.manoCancelliere, isEmpty);
+      expect(g.presidente, isNot(canc));
+      expect(g.presidente, isNot(pres),
+          reason: 'la presidenza gira al prossimo seat vivo');
+      expect(g.seat(g.presidente!)!.out, isFalse);
+      expect(g.publicView()['attesa'], g.presidente);
+      _tavoloNonBloccato(g);
+    });
+
+    test('il Cancelliere che sparisce con le due politiche in mano non blocca',
+        () {
+      final g = _tavolo(6);
+      g.deal();
+      _nomina(g);
+      _vota(g);
+      final pres = g.presidente!;
+      expect(g.intent(pres, 'scarta', {'politica': 0}), isNull);
+      expect(g.sub, 'legislativa2');
+      final canc = g.cancelliere!;
+      g.eliminate(canc);
+      expect(g.sub, 'elezione');
+      expect(g.cancelliere, isNull);
+      expect(g.manoCancelliere, isEmpty);
+      expect(g.presidente, isNot(canc));
+      expect(g.seat(g.presidente!)!.out, isFalse);
+      _tavoloNonBloccato(g);
+    });
+
+    test('il Presidente che sparisce mentre usa il potere non blocca', () {
+      final g = _tavolo(7);
+      g.deal();
+      _quasi(g, fascisti: 2);
+      _mazzo(g, ['fascista', 'fascista', 'fascista']);
+      _governo(g);
+      expect(g.potere, 'indaga');
+      final pres = g.presidente!;
+      g.eliminate(pres);
+      expect(g.sub, 'elezione');
+      expect(g.potere, isNull);
+      expect(g.presidente, isNot(pres));
+      _tavoloNonBloccato(g);
+    });
+
+    test('un seat uscito non scarta, non promulga, non indaga, non giustizia',
+        () {
+      // scarta
+      final a = _tavolo(6);
+      a.deal();
+      _nomina(a);
+      _vota(a);
+      expect(a.sub, 'legislativa');
+      final presA = a.presidente!;
+      a.seat(presA)!.out = true;
+      expect(a.intent(presA, 'scarta', {'politica': 0}),
+          'Non sei più in gioco');
+      expect(a.sub, 'legislativa');
+
+      // promulga
+      final b = _tavolo(6);
+      b.deal();
+      _nomina(b);
+      _vota(b);
+      final presB = b.presidente!;
+      expect(b.intent(presB, 'scarta', {'politica': 0}), isNull);
+      final cancB = b.cancelliere!;
+      b.seat(cancB)!.out = true;
+      expect(b.intent(cancB, 'promulga', {'politica': 0}),
+          'Non sei più in gioco');
+      expect(b.sub, 'legislativa2');
+
+      // indaga
+      final c = _tavolo(7);
+      c.deal();
+      _quasi(c, fascisti: 2);
+      _mazzo(c, ['fascista', 'fascista', 'fascista']);
+      _governo(c);
+      expect(c.potere, 'indaga');
+      final presC = c.presidente!;
+      final tgtC = c.seats.firstWhere((s) => s.id != presC).id;
+      c.seat(presC)!.out = true;
+      expect(c.intent(presC, 'indaga', {'bersaglio': tgtC}),
+          'Non sei più in gioco');
+      expect(c.indagato, isNull);
+
+      // esecuzione
+      final d = _tavolo(7);
+      d.deal();
+      _quasi(d, fascisti: 3);
+      _mazzo(d, ['fascista', 'fascista', 'fascista']);
+      _governo(d);
+      expect(d.potere, 'esecuzione');
+      final presD = d.presidente!;
+      final tgtD = d.seats.firstWhere((s) => s.id != presD).id;
+      d.seat(presD)!.out = true;
+      expect(d.intent(presD, 'esecuzione', {'bersaglio': tgtD}),
+          'Non sei più in gioco');
+      expect(d.seat(tgtD)!.out, isFalse);
+    });
+  });
+
+  // --------------------------------------------------------------------------
   group('Secret Hitler — segretezza', () {
     test('la vista pubblica non rivela ruoli né mani', () {
       final g = _tavolo(8);
@@ -843,7 +1025,7 @@ void main() {
     });
 
     test('l\'esito dell\'indagine è solo del Presidente', () {
-      final g = _tavolo(6);
+      final g = _tavolo(7);
       g.deal();
       _quasi(g, fascisti: 2);
       _mazzo(g, ['fascista', 'fascista', 'fascista']);
@@ -931,6 +1113,48 @@ void main() {
   });
 }
 
+/// Il tavolo non è bloccato: almeno un seat ancora in gioco riesce a giocare
+/// una mossa legale nella fase in corso.
+void _tavoloNonBloccato(SecretHitlerGame g) {
+  expect(g.phase, PartyPhase.playing, reason: 'la partita deve continuare');
+  var mosseValide = 0;
+  for (final s in g.active.toList(growable: false)) {
+    if (g.phase != PartyPhase.playing) break;
+    final String? esito;
+    switch (g.sub) {
+      case 'elezione':
+        final c = g.candidatiLegali();
+        esito = c.isEmpty
+            ? 'nessun candidato'
+            : g.intent(s.id, 'candidato', {'bersaglio': c.first});
+        break;
+      case 'voto':
+        esito = g.intent(s.id, 'voto', {'si': true});
+        break;
+      case 'legislativa':
+        esito = g.intent(s.id, 'scarta', {'politica': 0});
+        break;
+      case 'legislativa2':
+        esito = g.intent(s.id, 'promulga', {'politica': 0});
+        break;
+      case 'potere':
+        if (g.potere == 'sbircia') {
+          esito = g.intent(s.id, 'sbircia');
+        } else {
+          final tgt =
+              g.active.firstWhere((x) => x.id != s.id, orElse: () => s).id;
+          esito = g.intent(s.id, g.potere!, {'bersaglio': tgt});
+        }
+        break;
+      default:
+        esito = 'fase chiusa: ${g.sub}';
+    }
+    if (esito == null) mosseValide++;
+  }
+  expect(mosseValide, greaterThan(0),
+      reason: 'nessun seat vivo riesce a giocare: il tavolo è bloccato');
+}
+
 /// Gioca una partita intera con mosse sempre legali.
 void _giocaTutta(SecretHitlerGame g, {void Function(SecretHitlerGame)? controllo}) {
   var passi = 0;
@@ -962,6 +1186,10 @@ void _giocaTutta(SecretHitlerGame g, {void Function(SecretHitlerGame)? controllo
         break;
       case 'potere':
         final pres = g.presidente!;
+        if (g.potere == 'sbircia') {
+          expect(g.intent(pres, 'sbircia'), isNull);
+          break;
+        }
         final tgt = g.active.firstWhere((s) => s.id != pres).id;
         expect(g.intent(pres, g.potere!, {'bersaglio': tgt}), isNull);
         break;

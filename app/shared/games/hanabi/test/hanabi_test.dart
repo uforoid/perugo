@@ -474,6 +474,91 @@ void main() {
     });
   });
 
+  group('Hanabi — abbandoni', () {
+    test('se sparisce chi è di turno la partita arriva comunque alla fine', () {
+      for (final seed in [7, 11, 23, 42]) {
+        final g = _table(3, seed: seed)..deal();
+        expect(g.turn, 'p0');
+        g.eliminate('p0');
+        expect(g.seat('p0')!.out, isTrue);
+        expect(g.turn, 'p1', reason: 'seed $seed');
+        var guard = 0;
+        while (g.phase == PartyPhase.playing && guard++ < 200) {
+          final t = g.turn;
+          expect(t, isNotNull, reason: 'seed $seed: nessuno di turno');
+          expect(g.seat(t!)!.out, isFalse,
+              reason: 'seed $seed: di turno c\'è chi è uscito');
+          _step(g);
+        }
+        expect(g.phase, PartyPhase.over, reason: 'seed $seed');
+        expect(g.sub, 'over');
+      }
+    });
+
+    test('se spariscono tutti la partita si chiude subito', () {
+      final g = _table(2)..deal();
+      g.eliminate('p0');
+      expect(g.turn, 'p1');
+      g.eliminate('p1');
+      expect(g.phase, PartyPhase.over);
+      expect(g.sub, 'over');
+      expect(g.turn, isNull);
+      expect(g.result!['defeated'], isTrue);
+    });
+
+    test('un giocatore uscito o sconosciuto non può agire', () {
+      final g = _table(3)..deal();
+      final carta = g.handOf('p0').first.id;
+      expect(g.intent('p9', 'scarta', {'carta': carta}),
+          'Giocatore sconosciuto');
+      g.eliminate('p1');
+      expect(g.intent('p1', 'scarta', {'carta': g.handOf('p1').first.id}),
+          'Non stai più giocando');
+      // e nessuno può dare un indizio alla mano di chi se n'è andato
+      expect(
+          g.intent('p0', 'indizio', {
+            'bersaglio': 'p1',
+            'tipo': 'colore',
+            'valore': g.handOf('p1').first.suit,
+          }),
+          'Quel giocatore non sta più giocando');
+      expect(g.info, HanabiGame.maxInfo);
+      expect(g.turn, 'p0');
+    });
+
+    test('un numero di indizio frazionario non viene troncato in silenzio', () {
+      final g = _table(3)..deal();
+      g.hands['p1'] = [HanabiCard(id: 'x1', suit: 'rosso', value: 2)];
+      expect(
+          g.intent('p0', 'indizio', {
+            'bersaglio': 'p1',
+            'tipo': 'numero',
+            'valore': 2.7,
+          }),
+          'Numero non valido');
+      expect(
+          g.intent('p0', 'indizio', {
+            'bersaglio': 'p1',
+            'tipo': 'numero',
+            'valore': 2.0,
+          }),
+          'Numero non valido');
+      expect(g.marks, isEmpty);
+      expect(g.info, HanabiGame.maxInfo);
+      expect(g.turn, 'p0');
+      // il numero intero, o la sua forma testuale, funziona ancora
+      expect(
+          g.intent('p0', 'indizio', {
+            'bersaglio': 'p1',
+            'tipo': 'numero',
+            'valore': '2',
+          }),
+          isNull);
+      expect(g.info, HanabiGame.maxInfo - 1);
+      expect(g.handOf('p1'), isNotEmpty);
+    });
+  });
+
   group('Hanabi — segretezza', () {
     test('a player sees the others hands and none of their own cards', () {
       final g = _table(3)..deal();

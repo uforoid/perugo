@@ -38,7 +38,8 @@ colpire e chi salvare.
 4. **Se la proposta è approvata** — Solo i membri della squadra scelgono in
    segreto: **riuscita** o **fallita**. I Buoni **non possono** far fallire una
    missione: se ci provano, la mossa viene rifiutata. Basta un solo fallimento
-   perché la missione fallisca.
+   perché la missione fallisca, **tranne nella quarta missione con 7 o più
+   giocatori**: lì servono **due** carte fallimento.
 5. **Si passa alla missione successiva** — Il comando va al giocatore dopo il
    capo, i rifiuti tornano a zero e si riparte dal punto 1. Il tavolo sa solo se
    la missione è riuscita o fallita: **non** chi ha giocato la carta fallimento.
@@ -57,7 +58,8 @@ colpire e chi salvare.
 - La missione si decide **in contemporanea**: nessuno vede la scelta degli
   altri membri finché la missione non è chiusa.
 - Se i Buoni arrivano a 3 missioni riuscite, la partita **non è finita**:
-  aspettate sempre il colpo dell'Assassino.
+  aspettate sempre il colpo dell'Assassino. Se l'Assassino ha lasciato il
+  tavolo il colpo passa a un altro Malvagio ancora in gioco.
 
 ## Consigli
 

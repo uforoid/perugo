@@ -27,17 +27,25 @@ class TestClient {
   final WebSocket ws;
   final String name;
   String? you;
+
+  /// Secret the host hands to this seat; a reconnect must send it back.
+  String? token;
   Map<String, dynamic>? state;
   String? lastError;
   final List<String> errors = [];
   bool closed = false;
 
   static Future<TestClient> connect(String host, int port, String name,
-      {String? id}) async {
+      {String? id, String? token}) async {
     final ws = await WebSocket.connect('ws://$host:$port');
     final c = TestClient(ws, name);
     ws.listen(c._onData, onDone: () => c.closed = true);
-    ws.add(jsonEncode({'t': 'join', 'name': name, if (id != null) 'id': id}));
+    ws.add(jsonEncode({
+      't': 'join',
+      'name': name,
+      if (id != null) 'id': id,
+      if (token != null) 'token': token,
+    }));
     await c.waitUntil(() => c.you != null, 'join');
     return c;
   }
@@ -47,6 +55,7 @@ class TestClient {
     switch (m['t']) {
       case 'joined':
         you = m['you'] as String;
+        token = (m['token'] as String?) ?? token;
         state = Map<String, dynamic>.from(m['state'] as Map);
         break;
       case 'state':
@@ -385,7 +394,8 @@ void main() {
       // Same id, new socket: the seat and the dice come back.
       final again = await TestClient.connect(
           '127.0.0.1', host.boundPort, 'Anna',
-          id: seatId);
+          id: seatId,
+          token: a.token);
       expect(again.you, seatId);
       await b.waitUntil(
         () =>

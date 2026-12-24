@@ -86,6 +86,38 @@ Hard rules:
   host calling `deal()` again). If a round needs a "continue", define your own
   intent (Skull uses `next`).
 
+## 1b. Two rules every engine must satisfy (learned the hard way)
+
+**`eliminate(playerId)` must repair the phase.** The host eliminates a seat 45 s
+after its phone drops. If the seat holding the turn, the role or a pending vote
+is the one that vanished, the match freezes: nobody alive has a legal move and
+the table keeps broadcasting. So every engine overrides `eliminate`:
+
+```dart
+@override
+void eliminate(String playerId) {
+  super.eliminate(playerId);
+  // drop the seat from every awaited set, hand over any role/turn it held,
+  // re-run the phase completion check, end the match if nobody is left
+}
+```
+
+Write the regression test with it: seat `minPlayers` players, `deal()`, drive
+the game to the phase under test, `eliminate` the seat that matters, then assert
+that some **live** seat still has an intent returning `null` (or that the match
+reached `PartyPhase.over`).
+
+**Ids must not carry information.** A piece/card id travels in `publicView()`,
+so it can never encode a face, a role or a secret (Skull named its coasters
+`p0:f1..:s1` and leaked the skull). Use an opaque counter handed out after the
+shuffle, and assert that the serialised public view does not contain the secret.
+
+**`intent()` must survive hostile types.** `args` come straight from the network:
+before `num` → `int`, check `isFinite` and that it is a whole number; never cast
+with `as String`/`as int` an argument a client controls — stringify it and
+validate. A raw Dart exception in the response is both a crash and a leak: the
+hosts answer with a generic Italian message and log the real one.
+
 ## 2. The view widget
 
 `app/lib/games/<id>_view.dart`:

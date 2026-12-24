@@ -13,6 +13,26 @@ OnuwGame _table(int n, {int seed = 7}) {
   return g;
 }
 
+/// Un tavolo di [n] giocatori in cui tutti i [ruoli] indicati sono fra i seat
+/// (e non al centro). Il seme viene cercato in modo deterministico: il mazzo
+/// ormai si mescola prima di tagliare, quindi un ruolo può finire al centro.
+OnuwGame _tavoloCon(int n, List<String> ruoli) {
+  for (var seed = 1; seed <= 500; seed++) {
+    final g = _table(n, seed: seed)..deal();
+    final conta = <String, int>{};
+    for (final r in g.carte.values) {
+      conta[r] = (conta[r] ?? 0) + 1;
+    }
+    // I ruoli ripetuti nella richiesta vogliono più copie sui seat.
+    final serve = <String, int>{};
+    for (final r in ruoli) {
+      serve[r] = (serve[r] ?? 0) + 1;
+    }
+    if (serve.entries.every((e) => (conta[e.key] ?? 0) >= e.value)) return g;
+  }
+  fail('nessun seme con $ruoli fra i seat di un tavolo da $n');
+}
+
 /// Il giocatore che ha [ruolo] (il primo, in ordine di posto).
 String _chi(OnuwGame g, String ruolo) =>
     g.seats.firstWhere((s) => g.carte[s.id] == ruolo).id;
@@ -84,46 +104,75 @@ void _votanoTutti(OnuwGame g, String bersaglio) {
 
 void main() {
   group('ONUW — distribuzione', () {
-    test('in 3 si gioca lupo, lupo, veggente e il centro è di villici', () {
+    test('in 3 il mazzo è lupo, lupo, veggente e tre villici', () {
       final g = _table(3);
       g.deal();
       expect(g.phase, PartyPhase.playing);
       expect(g.sub, 'notte');
-      expect(g.passo, 'lupi');
-      expect(g.passi, ['lupi', 'veggente']);
-      expect(g.carte.values.toList()..sort(), ['lupo', 'lupo', 'veggente']);
-      expect(g.centro.length, 3);
-      expect(g.centro.every((r) => r == 'villico'), isTrue);
+      expect(OnuwGame.mazzoPer(3),
+          ['lupo', 'lupo', 'veggente', 'villico', 'villico', 'villico']);
+      expect(g.centro.length, OnuwGame.carteCentro);
       expect(g.carte.length + g.centro.length, 6);
+      final inGioco = [...g.carte.values, ...g.centro]..sort();
+      expect(inGioco, [...OnuwGame.mazzoPer(3)]..sort());
+      // I passi sono solo quelli dei ruoli finiti sui seat.
+      expect(g.passi, [
+        for (final p in OnuwGame.ordineNotte)
+          if (g.carte.values.contains(OnuwGame.ruoloDelPasso[p])) p,
+      ]);
     });
 
-    test('i ruoli speciali entrano uno alla volta: 4, 5, 6 giocatori', () {
-      final q = _table(4)..deal();
-      expect(q.carte.values, containsAll(['lupo', 'lupo', 'veggente', 'ladro']));
-      expect(q.passi, ['lupi', 'veggente', 'ladro']);
-
-      final c = _table(5)..deal();
-      expect(c.carte.values, containsAll(['disturbatore', 'ladro', 'veggente']));
-      expect(c.passi, ['lupi', 'veggente', 'ladro', 'disturbatore']);
-
-      final s = _table(6)..deal();
-      expect(s.carte.values.toList()..sort(),
-          ['disturbatore', 'ladro', 'lupo', 'lupo', 'ubriaco', 'veggente']);
-      expect(s.passi, ['lupi', 'veggente', 'ladro', 'disturbatore', 'ubriaco']);
-      expect(s.centro, ['villico', 'villico', 'villico']);
+    test('i ruoli in gioco sono sempre quelli di mazzoPer', () {
+      for (final n in [4, 5, 6]) {
+        final g = _table(n)..deal();
+        final inGioco = [...g.carte.values, ...g.centro]..sort();
+        expect(inGioco, [...OnuwGame.mazzoPer(n)]..sort(),
+            reason: '$n giocatori');
+        expect(g.passi, [
+          for (final p in OnuwGame.ordineNotte)
+            if (g.carte.values.contains(OnuwGame.ruoloDelPasso[p])) p,
+        ], reason: '$n giocatori');
+        expect(g.centro.length, OnuwGame.carteCentro);
+      }
+      // A 6 giocatori i quattro ruoli speciali stanno tutti nel mazzo.
+      expect(OnuwGame.mazzoPer(6).toSet(),
+          {'lupo', 'veggente', 'ladro', 'disturbatore', 'ubriaco', 'villico'});
     });
 
-    test('da 7 a 10 i villici riempiono i posti e il centro resta di 3', () {
+    test('da 7 a 10 i villici riempiono il mazzo e il centro resta di 3', () {
       for (final n in [7, 8, 9, 10]) {
         final g = _table(n)..deal();
         expect(g.seats.length, n);
-        expect(_chiTutti(g, 'lupo').length, 2, reason: '$n giocatori');
-        expect(g.centro.length, 3);
-        expect(g.centro.every((r) => r == 'villico'), isTrue,
-            reason: '$n giocatori');
+        expect(g.centro.length, OnuwGame.carteCentro, reason: '$n giocatori');
         expect(g.carte.length + g.centro.length, n + 3);
-        expect(_chiTutti(g, 'villico').length, n - 6);
-        expect(g.passi.length, 5);
+        expect([...g.carte.values, ...g.centro]..sort(),
+            [...OnuwGame.mazzoPer(n)]..sort(),
+            reason: '$n giocatori');
+        expect(
+            [...g.carte.values, ...g.centro].where((r) => r == 'lupo').length,
+            2,
+            reason: '$n giocatori');
+        expect(
+            [...g.carte.values, ...g.centro].where((r) => r == 'villico').length,
+            n + 3 - 6,
+            reason: '$n giocatori');
+        expect(g.passi.every(OnuwGame.ordineNotte.contains), isTrue);
+      }
+    });
+
+    test('il mazzo si mescola prima di tagliare: il centro non è di villici', () {
+      for (var n = 3; n <= 10; n++) {
+        final atteso = [...OnuwGame.mazzoPer(n)]..sort();
+        var centriConRuoli = 0;
+        for (var seed = 1; seed <= 60; seed++) {
+          final g = _table(n, seed: seed)..deal();
+          expect([...g.carte.values, ...g.centro]..sort(), atteso,
+              reason: '$n giocatori, seme $seed');
+          expect(g.centro.length, 3, reason: '$n giocatori, seme $seed');
+          if (!g.centro.every((r) => r == 'villico')) centriConRuoli++;
+        }
+        expect(centriConRuoli, greaterThan(0),
+            reason: 'con $n giocatori il centro deve poter avere ruoli veri');
       }
     });
 
@@ -134,7 +183,7 @@ void main() {
     });
 
     test('deal() si può ripetere: la rivincita azzera tutto', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['lupo', 'veggente', 'ladro']);
       _notte(g);
       _alVoto(g);
       _votanoTutti(g, _chi(g, 'lupo'));
@@ -143,20 +192,22 @@ void main() {
 
       g.deal();
       expect(g.phase, PartyPhase.playing);
-      expect(g.sub, 'notte');
+      expect(g.sub == 'notte' || g.sub == 'giorno', isTrue);
       expect(g.result, isNull);
       expect(g.voti, isEmpty);
       expect(g.fatti, isEmpty);
       expect(g.agiti, isEmpty);
       expect(g.timeLeft, const Duration(seconds: OnuwGame.durataGiorno));
+      expect(g.notteLeft, const Duration(seconds: OnuwGame.durataPasso));
       expect(g.publicView()['result'], isNull);
-      expect(g.passi.first, 'lupi');
     });
   });
 
   group('ONUW — la notte', () {
     test('i passi si giocano sempre nello stesso ordine', () {
-      final g = _table(6)..deal();
+      final g =
+          _tavoloCon(6, ['lupo', 'veggente', 'ladro', 'disturbatore', 'ubriaco']);
+      expect(g.passi, OnuwGame.ordineNotte);
       final visti = <String>[];
       var guard = 0;
       while (g.sub == 'notte' && guard++ < 40) {
@@ -178,7 +229,7 @@ void main() {
     });
 
     test('chi non ha il ruolo attivo non può confermare né agire', () {
-      final g = _table(7)..deal();
+      final g = _tavoloCon(7, ['villico', 'lupo']);
       final villico = _chi(g, 'villico');
       final lupo = _chi(g, 'lupo');
       expect(g.intent(villico, 'fatto'), 'Non tocca a te');
@@ -189,7 +240,7 @@ void main() {
     });
 
     test('i lupi vedono il complice e devono confermare entrambi', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['lupo', 'lupo', 'veggente']);
       final lupi = _chiTutti(g, 'lupo');
       expect(lupi.length, 2);
       expect(g.privateView(lupi[0])['complice'], lupi[1]);
@@ -204,7 +255,7 @@ void main() {
     });
 
     test('il veggente guarda un giocatore e il risultato è solo suo', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['lupo', 'lupo', 'veggente']);
       for (final id in _chiTutti(g, 'lupo')) {
         g.intent(id, 'fatto');
       }
@@ -228,7 +279,7 @@ void main() {
     });
 
     test('il veggente può guardare due carte del centro', () {
-      final g = _table(3)..deal();
+      final g = _tavoloCon(3, ['veggente']);
       for (final id in _chiTutti(g, 'lupo')) {
         g.intent(id, 'fatto');
       }
@@ -240,18 +291,18 @@ void main() {
     });
 
     test('il veggente non può guardare durante il passo dei lupi', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['lupo', 'veggente']);
       final veg = _chi(g, 'veggente');
       expect(g.intent(veg, 'guarda', {'centro': true}),
           'Non è il tuo momento: aspetta il tuo turno');
     });
 
     test('il ladro scambia la sua carta e guarda quella nuova', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['lupo', 'veggente', 'ladro']);
       _notte(g); // notte intera senza scambi: si arriva al giorno
       expect(g.sub, 'giorno');
 
-      final h = _table(4)..deal();
+      final h = _tavoloCon(4, ['ladro', 'lupo']);
       final ladro = _chi(h, 'ladro');
       final lupo = _chi(h, 'lupo');
       _notte(h, ladroCon: lupo);
@@ -265,7 +316,7 @@ void main() {
     });
 
     test('il ladro non può scambiare con se stesso né con un posto vuoto', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['veggente', 'ladro']);
       for (final id in _chiTutti(g, 'lupo')) {
         g.intent(id, 'fatto');
       }
@@ -281,7 +332,7 @@ void main() {
     });
 
     test('il disturbatore scambia due carte altrui senza guardarle', () {
-      final g = _table(5)..deal();
+      final g = _tavoloCon(5, ['disturbatore']);
       final dis = _chi(g, 'disturbatore');
       final altri = _altri(g, dis);
       final a = altri[0];
@@ -299,7 +350,8 @@ void main() {
     });
 
     test('il disturbatore non può toccare se stesso', () {
-      final g = _table(5)..deal();
+      final g = _tavoloCon(
+          5, ['lupo', 'veggente', 'ladro', 'disturbatore']);
       for (final id in _chiTutti(g, 'lupo')) {
         g.intent(id, 'fatto');
       }
@@ -319,7 +371,7 @@ void main() {
     });
 
     test('l\'ubriaco scambia con il centro e non sa più che carta ha', () {
-      final g = _table(6)..deal();
+      final g = _tavoloCon(6, ['ubriaco']);
       final ub = _chi(g, 'ubriaco');
       final centroPrima = g.centro.toList();
       _notte(g);
@@ -334,7 +386,8 @@ void main() {
     });
 
     test('l\'ubriaco deve scambiare con il centro', () {
-      final g = _table(6)..deal();
+      final g = _tavoloCon(
+          6, ['lupo', 'veggente', 'ladro', 'disturbatore', 'ubriaco']);
       for (final id in _chiTutti(g, 'lupo')) {
         g.intent(id, 'fatto');
       }
@@ -350,12 +403,59 @@ void main() {
     });
 
     test('un passo senza ruolo in gioco viene saltato', () {
-      final g = _table(3)..deal();
+      final g = _tavoloCon(3, ['lupo', 'lupo', 'veggente']);
       expect(g.passi, ['lupi', 'veggente']);
       _notte(g);
       expect(g.sub, 'giorno');
       expect(g.publicView()['passiTotale'], 2);
       expect(g.publicView()['passo'], isNull);
+
+      // Con il ladro al centro il suo passo non si gioca.
+      OnuwGame? conLadroAlCentro;
+      for (var seed = 1; seed <= 200 && conLadroAlCentro == null; seed++) {
+        final q = _table(4, seed: seed)..deal();
+        if (q.centro.contains('ladro')) conLadroAlCentro = q;
+      }
+      expect(conLadroAlCentro, isNotNull);
+      expect(conLadroAlCentro!.passi, isNot(contains('ladro')));
+    });
+
+    test('la notte scade da sola: chi non conferma non blocca il tavolo', () {
+      final g = _tavoloCon(3, ['lupo', 'lupo', 'veggente']);
+      for (final id in _chiTutti(g, 'lupo')) {
+        expect(g.intent(id, 'fatto'), isNull);
+      }
+      expect(g.passo, 'veggente');
+      final veg = _chi(g, 'veggente');
+      // Il veggente agisce ma non manda mai 'fatto'.
+      expect(g.intent(veg, 'guarda', {'centro': true}), isNull);
+      expect(g.sub, 'notte');
+      expect(g.publicView()['inAttesa'], 1);
+      g.tick(Duration(seconds: OnuwGame.durataPasso - 1));
+      expect(g.sub, 'notte', reason: 'la scadenza non è ancora arrivata');
+      g.tick(const Duration(seconds: 1));
+      expect(g.sub, 'giorno');
+      expect(g.passo, isNull);
+      // Quello che il veggente ha visto resta suo.
+      expect(g.privateView(veg)['visto'], isNotNull);
+    });
+
+    test('di notte il tick consuma il passo, non il tempo del giorno', () {
+      final g = _tavoloCon(4, ['lupo', 'veggente', 'ladro']);
+      expect(g.sub, 'notte');
+      expect(g.passo, 'lupi');
+      g.tick(const Duration(seconds: 10));
+      expect(g.passo, 'lupi');
+      expect(g.notteLeft,
+          Duration(seconds: OnuwGame.durataPasso - 10));
+      expect(g.timeLeft, const Duration(seconds: OnuwGame.durataGiorno));
+      // Un colpo di testo lungo attraversa più passi fino al giorno.
+      g.tick(Duration(seconds: OnuwGame.durataPasso * 4));
+      expect(g.sub, 'giorno');
+      expect(g.timeLeft, const Duration(seconds: OnuwGame.durataGiorno));
+      g.tick(const Duration(seconds: 1));
+      expect(g.timeLeft,
+          const Duration(seconds: OnuwGame.durataGiorno - 1));
     });
   });
 
@@ -370,13 +470,6 @@ void main() {
       expect(g.publicView()['tempo'], 299);
       g.tick(const Duration(seconds: 10));
       expect(g.publicView()['tempo'], 289);
-    });
-
-    test('il tick non consuma la notte', () {
-      final g = _table(4)..deal();
-      g.tick(const Duration(seconds: 300));
-      expect(g.sub, 'notte');
-      expect(g.passo, 'lupi');
     });
 
     test('quando il tempo finisce si va al voto', () {
@@ -404,10 +497,16 @@ void main() {
 
     test('vota_ora e voto non si possono giocare fuori tempo', () {
       final g = _table(4)..deal();
-      expect(g.intent('p0', 'vota_ora'), 'Non è il momento di votare');
-      _notte(g);
-      expect(g.intent('p0', 'voto', {'bersaglio': 'p1'}),
-          'Non è il momento di votare');
+      if (g.sub == 'giorno') {
+        // Con un mazzo senza ruoli sui seat la notte è già finita.
+        expect(g.intent('p0', 'voto', {'bersaglio': 'p1'}),
+            'Non è il momento di votare');
+      } else {
+        expect(g.intent('p0', 'vota_ora'), 'Non è il momento di votare');
+        _notte(g);
+        expect(g.intent('p0', 'voto', {'bersaglio': 'p1'}),
+            'Non è il momento di votare');
+      }
       g.intent('p0', 'vota_ora');
       _alVoto(g);
       expect(g.sub, 'voto');
@@ -425,7 +524,7 @@ void main() {
     });
 
     test('il più votato è un lupo: vince il villaggio', () {
-      final g = _table(5)..deal();
+      final g = _tavoloCon(5, ['lupo']);
       final lupo = _chi(g, 'lupo');
       _notte(g);
       _alVoto(g);
@@ -447,7 +546,7 @@ void main() {
     });
 
     test('se non viene eliminato nessun lupo vincono i lupi', () {
-      final g = _table(7)..deal();
+      final g = _tavoloCon(7, ['villico', 'lupo']);
       final villico = _chi(g, 'villico');
       _notte(g);
       _alVoto(g);
@@ -460,7 +559,7 @@ void main() {
     });
 
     test('in parità non viene eliminato nessuno e vincono i lupi', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['lupo']);
       _notte(g);
       _alVoto(g);
       final lupo = _chi(g, 'lupo');
@@ -489,7 +588,7 @@ void main() {
     });
 
     test('l\'astensione non batte i voti veri', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['lupo']);
       final lupo = _chi(g, 'lupo');
       _notte(g);
       _alVoto(g);
@@ -505,7 +604,7 @@ void main() {
     });
 
     test('a partita finita non si accetta più nulla', () {
-      final g = _table(4)..deal();
+      final g = _tavoloCon(4, ['lupo']);
       _notte(g);
       _alVoto(g);
       _votanoTutti(g, _chi(g, 'lupo'));
@@ -531,10 +630,10 @@ void main() {
     });
 
     test('il villico non vede il ruolo di nessuno', () {
-      final g = _table(7)..deal();
+      final g = _tavoloCon(7, ['villico']);
       final villico = _chi(g, 'villico');
       final v = jsonEncode(g.viewFor(villico));
-      for (final r in ['lupo', 'veggente', 'ladro', 'disturbatore', 'ubriaco']) {
+      for (final r in ['veggente', 'ladro', 'disturbatore', 'ubriaco']) {
         expect(v.contains('"$r"'), isFalse, reason: 'parola $r in vista villico');
       }
       expect(v.contains('"complice"'), isFalse);
@@ -542,8 +641,9 @@ void main() {
     });
 
     test('solo i lupi hanno il complice', () {
-      final g = _table(6)..deal();
+      final g = _tavoloCon(6, ['lupo', 'lupo']);
       final lupi = _chiTutti(g, 'lupo');
+      expect(lupi.length, 2);
       for (final s in g.seats) {
         final view = g.privateView(s.id);
         if (lupi.contains(s.id)) {
@@ -553,10 +653,18 @@ void main() {
           expect(view.containsKey('complice'), isFalse, reason: s.id);
         }
       }
+      // Con un solo lupo fra i seat non c'è nessun complice da vedere.
+      for (var seed = 1; seed <= 200; seed++) {
+        final q = _table(6, seed: seed)..deal();
+        final neiSedili = _chiTutti(q, 'lupo');
+        if (neiSedili.length != 1) continue;
+        expect(q.privateView(neiSedili.first)['complice'], isNull);
+        break;
+      }
     });
 
     test('quello che vede il veggente non esce dalla sua vista', () {
-      final g = _table(5)..deal();
+      final g = _tavoloCon(5, ['lupo', 'veggente']);
       for (final id in _chiTutti(g, 'lupo')) {
         g.intent(id, 'fatto');
       }

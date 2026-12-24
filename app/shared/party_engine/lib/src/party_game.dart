@@ -22,6 +22,10 @@ abstract class PartyGame {
     required this.rng,
   });
 
+  /// Longest player name accepted. Names travel in every broadcast, so an
+  /// unbounded one is a cheap way to inflate the traffic.
+  static const int maxNameLength = 24;
+
   /// Stable id used in the protocol and in the UI registry ('skull', 'coup'…).
   final String gameId;
 
@@ -115,7 +119,12 @@ abstract class PartyGame {
     if (phase != PartyPhase.lobby) return false;
     if (seats.length >= maxPlayers) return false;
     if (seats.any((s) => s.id == id)) return false;
-    final clean = name.trim().isEmpty ? 'Giocatore' : name.trim();
+    // A name is broadcast to every player on every state: keep it short.
+    var clean = name.trim();
+    if (clean.isEmpty) clean = 'Giocatore';
+    if (clean.length > maxNameLength) {
+      clean = clean.substring(0, maxNameLength).trimRight();
+    }
     seats.add(PartySeat(id: id, name: clean));
     return true;
   }

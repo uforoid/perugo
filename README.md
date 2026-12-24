@@ -13,7 +13,7 @@ Android and iOS, with **two modes**:
 - **LAN / hotspot** — one phone opens a Personal Hotspot (or everyone joins the same
   Wi-Fi), one phone hosts the match, the others join by discovery. No server, no internet.
 - **Online** — every phone can be anywhere: matches run on a small room server, joined
-  with a 4-letter room code. The host phone can be locked, no port forwarding, no router
+  with a 5-letter room code. The host phone can be locked, no port forwarding, no router
   configuration.
 
 ## What is in this repo
@@ -160,7 +160,7 @@ build host cannot produce an `.ipa`. Two ways to get one:
 
 ### Online (anywhere)
 
-1. Phone A: **Gioca online** → **Crea una stanza online** → a 4-letter code appears (e.g. `KQZF`).
+1. Phone A: **Gioca online** → **Crea una stanza online** → a 5-letter code appears (e.g. `KQZFA`).
 2. Phones B, C, D…: **Gioca online** → type the code → **Entra nella stanza**.
 3. Phone A taps **Inizia la partita** (only the phone that opened the room can start).
 

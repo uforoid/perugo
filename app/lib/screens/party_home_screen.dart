@@ -41,7 +41,7 @@ class PartyHomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Undici giochi da tavolo, con gli amici sullo stesso hotspot oppure online con un codice.',
+                      'Dodici giochi da tavolo, con gli amici sullo stesso hotspot oppure online con un codice.',
                       style: TextStyle(
                           color: Colors.white60, fontSize: 13, height: 1.3),
                     ),

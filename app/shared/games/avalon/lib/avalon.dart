@@ -233,7 +233,7 @@ class AvalonGame extends PartyGame {
     if (raw is! bool) return 'Voto non valido';
     if (voti.containsKey(playerId)) return 'Hai già votato';
     voti[playerId] = raw;
-    if (active.every((e) => voti.containsKey(e.id))) _chiudiVoto();
+    _forseChiudiVoto();
     return null;
   }
 
@@ -241,25 +241,28 @@ class AvalonGame extends PartyGame {
     if (sub != 'missione') return 'Non è il momento della missione';
     final team = squadra ?? const <String>[];
     if (!team.contains(playerId)) return 'Non fai parte di questa squadra';
+    if (seat(playerId)?.out == true) return 'Non sei più in gioco';
     if (raw is! bool) return 'Scelta non valida';
     if (votiMissione.containsKey(playerId)) return 'Hai già scelto';
     if (raw && !avalonMalvagi.contains(ruoli[playerId])) {
       return 'I giocatori buoni non possono far fallire la missione';
     }
     votiMissione[playerId] = raw;
-    if (team.every((id) => votiMissione.containsKey(id))) _chiudiMissione();
+    _forseChiudiMissione();
     return null;
   }
 
   String? _assassina(String playerId, dynamic raw) {
     if (sub != 'assassino') return 'Non è il momento dell\'Assassino';
-    if (ruoli[playerId] != 'assassino') {
+    if (seat(playerId)?.out == true) return 'Non sei più in gioco';
+    if (playerId != _tiratore) {
       return 'Solo l\'Assassino può colpire';
     }
     final tgt = raw == null ? null : '$raw';
     if (tgt == null || tgt.isEmpty) return 'Scegli un bersaglio';
     final s = seat(tgt);
     if (s == null) return 'Bersaglio non valido';
+    if (s.out) return '${s.name} non è più in gioco';
     bersaglio = tgt;
     if (ruoli[tgt] == 'merlino') {
       _fine('malvagi', 'L\'Assassino ha trovato Merlino');
@@ -269,7 +272,84 @@ class AvalonGame extends PartyGame {
     return null;
   }
 
+  // ---------------------------------------------------------- seat lifecycle ---
+
+  /// Un telefono è sparito per sempre: nessuna fase deve restare in attesa di
+  /// un seat che non c'è più.
+  @override
+  void eliminate(String playerId) {
+    final s = seat(playerId);
+    if (s == null || s.out) return;
+    super.eliminate(playerId);
+    if (phase != PartyPhase.playing) return;
+    _nota('${s.name} lascia il tavolo.');
+    switch (sub) {
+      case 'proposta':
+        // Il comando non può restare a un seat vuoto.
+        if (playerId == capo) {
+          capo = _prossimo(capo);
+          _nota('Il comando passa a ${_nome(capo)}.');
+        }
+        break;
+      case 'voto':
+        _forseChiudiVoto();
+        break;
+      case 'missione':
+        _forseChiudiMissione();
+        break;
+      case 'assassino':
+        _controllaAssassino();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /// Chi ha in mano l'ultimo colpo: l'Assassino, se è ancora al tavolo.
+  ///
+  /// Le regole (lib/rules.dart) dicono che ai Malvagi resta «un ultimo colpo»:
+  /// se l'Assassino ha lasciato il tavolo il colpo passa a un altro
+  /// Malvagio ancora in gioco, invece di far vincere i Buoni per un tavolo vuoto.
+  /// Restituisce null quando non c'è più nessun malvagio vivo: in quel caso il
+  /// colpo non si può sparare e i Buoni vincono.
+  String? get _tiratore {
+    final assassino = ruoli.entries
+        .where((e) => e.value == 'assassino')
+        .map((e) => e.key)
+        .toList(growable: false);
+    for (final id in assassino) {
+      if (!(seat(id)?.out ?? true)) return id;
+    }
+    for (final s in seats) {
+      if (s.out) continue;
+      if (avalonMalvagi.contains(ruoli[s.id])) return s.id;
+    }
+    return null;
+  }
+
+  /// Nessun malvagio vivo: l'ultimo colpo non si può sparare, vincono i Buoni.
+  void _controllaAssassino() {
+    if (sub != 'assassino') return;
+    if (_tiratore != null) return;
+    _fine('buoni', 'Nessun Malvagio è rimasto per il colpo finale');
+  }
+
   // ------------------------------------------------------------- internals ---
+
+  /// Chiude il voto appena tutti i seat ancora in gioco hanno votato.
+  void _forseChiudiVoto() {
+    if (sub != 'voto') return;
+    if (active.every((e) => voti.containsKey(e.id))) _chiudiVoto();
+  }
+
+  /// Chiude la missione appena tutti i membri ancora in gioco hanno scelto:
+  /// i membri usciti dal tavolo non contano più.
+  void _forseChiudiMissione() {
+    if (sub != 'missione') return;
+    final attesi = (squadra ?? const <String>[])
+        .where((id) => !(seat(id)?.out ?? true));
+    if (attesi.every(votiMissione.containsKey)) _chiudiMissione();
+  }
 
   void _chiudiVoto() {
     final si = voti.values.where((v) => v).length;
@@ -294,7 +374,11 @@ class AvalonGame extends PartyGame {
   }
 
   void _chiudiMissione() {
-    final fallita = votiMissione.values.any((v) => v);
+    // Regola ufficiale: con 7 o più giocatori la quarta missione (indice 3,
+    // l'unica con la taglia piena) richiede due carte fallimento.
+    final fallimenti = votiMissione.values.where((v) => v).length;
+    final serveDue = missione == 3 && seats.length >= 7;
+    final fallita = serveDue ? fallimenti >= 2 : fallimenti >= 1;
     missioni.add({
       'missione': missione + 1,
       'esito': fallita ? 'fallita' : 'riuscita',
@@ -312,10 +396,11 @@ class AvalonGame extends PartyGame {
       return;
     }
     if (_riuscite >= missioniPerVincere) {
-      if (ruoli.containsValue('assassino')) {
+      if (_tiratore != null) {
         sub = 'assassino';
         _nota('Tre missioni riuscite: all\'Assassino resta un ultimo colpo.');
       } else {
+        // Nessun malvagio può sparare: il colpo finale non esiste più.
         _fine('buoni', 'Tre missioni riuscite');
       }
       return;

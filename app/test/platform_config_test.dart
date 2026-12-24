@@ -15,7 +15,11 @@ void main() {
         manifest, contains('android.permission.CHANGE_WIFI_MULTICAST_STATE'));
     expect(manifest, contains('android:label="PerUgo"'));
     // ws:// to a LAN peer must not be blocked by cleartext policy.
-    expect(manifest, contains('android:usesCleartextTraffic="true"'));
+    // Cleartext is not enabled app-wide: the online service is HTTPS only and
+    // LAN play uses dart:io sockets, which Android's cleartext policy does not
+    // govern. Local backups are off.
+    expect(manifest, isNot(contains('usesCleartextTraffic="true"')));
+    expect(manifest, contains('android:allowBackup="false"'));
   });
 
   test('Android build targets a sane SDK range', () {

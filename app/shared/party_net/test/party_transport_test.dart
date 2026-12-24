@@ -126,7 +126,11 @@ void main() {
           isNull);
       await _waitUntil(() => a.seats.length == 3);
 
+      // A guest may not start a LAN match: only the hosting device.
       a.startGame();
+      await _settle(150);
+      expect(a.lastError, 'Solo chi ha creato la stanza può iniziare');
+      host.startGame();
       await _waitUntil(() => a.phase == 'playing');
       await _waitUntil(() => a.me['secret'] != null && b.me['secret'] != null);
 
@@ -145,7 +149,7 @@ void main() {
     test('the match runs to the end over the socket', () async {
       final a = PartyClient();
       await a.connectLan('127.0.0.1', port: host.boundPort, name: 'Anna');
-      a.startGame();
+      host.startGame();
       await _waitUntil(() => a.phase == 'playing');
       // host, Anna, host, Anna -> 4 bumps end the match
       for (var i = 0; i < 4; i++) {
@@ -203,7 +207,7 @@ void main() {
           await owner.connectOnline(baseUrl: base, name: 'Ugo', gameId: 'duel'),
           isNull);
       final code = owner.roomCode!;
-      expect(code.length, 4);
+      expect(code.length, kPartyRoomCodeLength);
       expect(owner.isRoomOwner, isTrue);
 
       final guest = PartyClient();

@@ -170,6 +170,9 @@ class HanabiGame extends PartyGame {
       [Map<String, dynamic> args = const {}]) {
     if (phase == PartyPhase.lobby) return 'La partita non è ancora iniziata';
     if (phase == PartyPhase.over || sub == 'over') return 'La partita è finita';
+    final s = seat(playerId);
+    if (s == null) return 'Giocatore sconosciuto';
+    if (s.out) return 'Non stai più giocando';
     if (sub != 'turn') return 'Non è il momento di giocare';
     if (playerId != turn) return 'Non è il tuo turno';
     switch (name) {
@@ -181,6 +184,24 @@ class HanabiGame extends PartyGame {
         return _clue(playerId, args);
       default:
         return 'Azione sconosciuta';
+    }
+  }
+
+  /// The grace period expired: this seat is gone for good. The show goes on
+  /// with whoever is left, and the turn never stays on an empty chair.
+  @override
+  void eliminate(String playerId) {
+    final s = seat(playerId);
+    if (s == null) return;
+    super.eliminate(playerId);
+    if (phase != PartyPhase.playing || sub != 'turn') return;
+    final live = seats.where((x) => !x.out).toList(growable: false);
+    if (live.isEmpty) {
+      _finish(defeated: true);
+      return;
+    }
+    if (turn == null || seat(turn!) == null || seat(turn!)!.out) {
+      turn = _nextSeat(turn ?? live.first.id);
     }
   }
 
@@ -267,6 +288,9 @@ class HanabiGame extends PartyGame {
     if (info <= 0) return 'Non hai più segnalini indizio';
     final target = '${args['bersaglio']}';
     if (target == playerId) return 'Non puoi dare un indizio a te stesso';
+    final ts = seat(target);
+    if (ts == null) return 'Giocatore non trovato';
+    if (ts.out) return 'Quel giocatore non sta più giocando';
     final hand = hands[target];
     if (hand == null) return 'Giocatore non trovato';
     final tipo = '${args['tipo']}';
@@ -313,10 +337,12 @@ class HanabiGame extends PartyGame {
 
   // -------------------------------------------------------------- internals ---
 
+  /// A clue number must be a whole number: a fractional value is not silently
+  /// truncated, it is refused.
   int? _asInt(dynamic raw) {
     if (raw is int) return raw;
-    if (raw is num) return raw.toInt();
-    return int.tryParse('$raw');
+    if (raw is String) return int.tryParse(raw.trim());
+    return null;
   }
 
   HanabiCard? _findIn(List<HanabiCard> hand, String cardId) {

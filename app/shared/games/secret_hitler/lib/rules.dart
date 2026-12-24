@@ -44,21 +44,28 @@ fasciste.
    elezioni fallite di fila** la politica in cima alla pila viene promulgata
    **automaticamente**, senza alcun potere, e il contatore torna a zero.
 7. **Poteri presidenziali** — Solo le politiche **fasciste** concedono un
-   potere, e solo al Presidente che le ha fatte promulgare: **3ª fascista →
-   Indagine**, **4ª → Esecuzione**, **5ª → Esecuzione**. Le politiche liberali
-   non danno nessun potere.
+   potere, e solo al Presidente che le ha fatte promulgare. I poteri dipendono
+   dal numero di giocatori:
+   - **5–6 giocatori**: 3ª fascista → **Sbirciata**, 4ª → **Indagine**,
+     5ª → **Esecuzione**;
+   - **7 o più giocatori**: 3ª fascista → **Indagine**, 4ª → **Esecuzione**,
+     5ª → **Esecuzione**.
+   Le politiche liberali non danno nessun potere.
 
 ## I poteri
 
-- **Indagine (3ª politica fascista)** — Il Presidente sceglie un giocatore e
-  ne guarda la **tessera di partito**: scopre se è Fascista o Liberale. Solo
-  lui vede la risposta. **Hitler risulta un Fascista**, mai "Hitler": il
-  Presidente non può distinguerlo. Il tavolo sa chi è stato indagato, ma non
-  cosa è uscito.
-- **Esecuzione (4ª e 5ª politica fascista)** — Il Presidente sceglie un
-  giocatore: quel giocatore è **fuori dalla partita** (non vota più, non può
-  essere candidato, non torna). Se è **Hitler**, i Liberali vincono subito.
-  Un Presidente non può giustiziare se stesso.
+- **Sbirciata (3ª politica fascista con 5–6 giocatori)** — Il Presidente guarda
+  le **tre politiche in cima** alla pila senza toccarle e senza scartarne
+  nessuna. Solo lui le vede: al tavolo può dire la verità o mentire.
+- **Indagine (3ª con 7+ giocatori, 4ª con 5–6)** — Il Presidente sceglie un
+  giocatore e ne guarda la **tessera di partito**: scopre se è Fascista o
+  Liberale. Solo lui vede la risposta. **Hitler risulta un Fascista**, mai
+  "Hitler": il Presidente non può distinguerlo. Il tavolo sa chi è stato
+  indagato, ma non cosa è uscito.
+- **Esecuzione (4ª e 5ª fascista con 7+ giocatori, 5ª con 5–6)** — Il
+  Presidente sceglie un giocatore: quel giocatore è **fuori dalla partita**
+  (non vota più, non può essere candidato, non torna). Se è **Hitler**, i
+  Liberali vincono subito. Un Presidente non può giustiziare se stesso.
 
 ## Come si vince
 
@@ -88,9 +95,10 @@ fasciste.
 
 ## Consigli
 
-- Conta le politiche fasciste in tavola: alla **3ª** arriva l'Indagine, alla
-  **4ª** e **5ª** l'Esecuzione. Se hai un sospetto su Hitler, quel momento è
-  l'ultima occasione per fermarlo.
+- Conta le politiche fasciste in tavola: alla **3ª** arriva la Sbirciata (o
+  l'Indagine, se siete 7 o più), alla **4ª** l'Indagine (o l'Esecuzione) e alla
+  **5ª** l'Esecuzione. Se hai un sospetto su Hitler, quel momento è l'ultima
+  occasione per fermarlo.
 - Da Presidente, se hai tre fasciste in mano non puoi salvare il tavolo: scegli
   **quale** fascista passare e ricorda che il Cancelliere potrebbe non essere
   del tuo partito.

@@ -20,7 +20,7 @@ phone A                   nginx (443, TLS)            perudo_server             
 
 * The room server is the **authoritative host**: it owns a `PerudoGame` per room and sends
   each phone its own redacted view. No phone needs to stay awake, unlocked or reachable.
-* A room is created by `POST /perudo/room`, which returns a 4-letter code from an alphabet
+* A room is created by `POST /perudo/room`, which returns a 5-letter code from an alphabet
   without look-alike letters (`I`, `O`, `0`, `1` are excluded).
 * The phone that created the room is its **owner**: only it can start the match, force the
   next round or start another one. If the owner leaves, ownership passes to a phone still
@@ -132,3 +132,26 @@ CODE=$(curl -s -X POST "https://perugo-uforoid.ddns.net/party/room?game=skull" |
 cd /root/perudo/app/shared/games/skull
 dart run tool/skull_bot.dart online $CODE Ugo https://perugo-uforoid.ddns.net/party
 ```
+
+
+## Security notes (transport)
+
+* Each seat gets a random 128-bit **seat token** when it joins. Reconnecting
+  requires the seat id *and* the token, so reading the seat ids out of a
+  broadcast is not enough to take a seat over (`party_host.dart`,
+  `host_service.dart`).
+* Room codes are 5 letters (24⁵ ≈ 8 M combinations) and **both** the room probe
+  and the WebSocket path are throttled per peer; the client IP comes from
+  `X-Real-IP` (or the last `X-Forwarded-For` entry), never from the value the
+  client itself sent.
+* Frames above 64 KB are refused, player names are capped at 24 characters, and
+  a table below `minPlayers` is never dealt.
+* `start` / `restart` come from the room owner (online) or the hosting device
+  (LAN); a guest cannot reset a running match, and `restart` needs the match to
+  be over.
+* The online base URL must be `https://`. A plain-http base is refused unless
+  the build sets `--dart-define=ALLOW_INSECURE_ONLINE=true` (development only).
+* nginx caps idle connections per peer (`limit_conn`) and paces requests
+  (`limit_req`) for the two game locations; both services run as the
+  unprivileged `partygames` user with `MemoryMax=512M` and
+  `RestrictAddressFamilies=AF_INET AF_INET6`.

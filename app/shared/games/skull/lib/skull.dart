@@ -65,6 +65,22 @@ class SkullGame extends PartyGame {
 
   @override
   void deal() {
+    if (seats.isEmpty) {
+      // Nothing to deal: stay in the lobby instead of throwing.
+      phase = PartyPhase.lobby;
+      sub = 'placing';
+      round = 0;
+      pile.clear();
+      passed.clear();
+      bidder = null;
+      bid = 0;
+      flipped = 0;
+      lastResult = null;
+      discs.clear();
+      starter = null;
+      turn = null;
+      return;
+    }
     phase = PartyPhase.playing;
     sub = 'placing';
     round = 1;
@@ -75,16 +91,24 @@ class SkullGame extends PartyGame {
     flipped = 0;
     lastResult = null;
     discs.clear();
+    // Coaster ids are opaque: a counter handed out after the shuffle, so no id
+    // ever tells a skull from a flower to anybody reading the public view.
+    final fresh = <Disc>[];
     for (final s in seats) {
       s.out = false;
       s.score = 0;
-      final hand = <Disc>[
-        Disc(id: '${s.id}:f1', owner: s.id, face: 'flower'),
-        Disc(id: '${s.id}:f2', owner: s.id, face: 'flower'),
-        Disc(id: '${s.id}:f3', owner: s.id, face: 'flower'),
-        Disc(id: '${s.id}:s1', owner: s.id, face: 'skull'),
-      ];
-      discs[s.id] = hand;
+      fresh
+        ..add(Disc(id: '', owner: s.id, face: 'flower'))
+        ..add(Disc(id: '', owner: s.id, face: 'flower'))
+        ..add(Disc(id: '', owner: s.id, face: 'flower'))
+        ..add(Disc(id: '', owner: s.id, face: 'skull'));
+    }
+    fresh.shuffle(rng);
+    for (var i = 0; i < fresh.length; i++) {
+      final d = fresh[i];
+      discs
+          .putIfAbsent(d.owner, () => <Disc>[])
+          .add(Disc(id: 'd$i', owner: d.owner, face: d.face));
     }
     starter = seats.first.id;
     turn = starter;
@@ -96,6 +120,10 @@ class SkullGame extends PartyGame {
   String? intent(String playerId, String name,
       [Map<String, dynamic> args = const {}]) {
     if (phase == PartyPhase.lobby) return 'La partita non è ancora iniziata';
+    if (phase == PartyPhase.over) return 'La partita è finita';
+    final mine = seat(playerId);
+    if (mine == null) return 'Giocatore sconosciuto';
+    if (mine.out) return 'Non stai più giocando';
     switch (name) {
       case 'place':
         return _place(playerId, '${args['id']}');
@@ -131,6 +159,9 @@ class SkullGame extends PartyGame {
     if (qty == null) return 'Offerta non valida';
     if (sub != 'placing' && sub != 'bidding') return 'Non è il momento di offrire';
     if (playerId != turn) return 'Non è il tuo turno';
+    if (passed.contains(playerId)) {
+      return 'Hai già passato: non puoi offrire in questo giro';
+    }
     if (qty < 1) return 'Devi offrire almeno 1';
     final onTable = pile.where((d) => d.owner == playerId).length;
     if (onTable == 0) return 'Devi prima posare un disco';
@@ -142,7 +173,8 @@ class SkullGame extends PartyGame {
     // (nobody has bid yet) resets the pass list.
     if (sub == 'placing') passed.clear();
     sub = 'bidding';
-    turn = _nextSeat(playerId);
+    // The turn goes to the next seat that is neither gone nor already passed.
+    turn = _nextOpenSeat(playerId) ?? playerId;
     // Nobody else can raise: go straight to the flips.
     if (!_someoneCanRaise(playerId)) {
       sub = 'flipping';
@@ -155,12 +187,18 @@ class SkullGame extends PartyGame {
     if (sub != 'bidding') return 'Non c\'è un\'offerta da passare';
     if (playerId != turn) return 'Non è il tuo turno';
     passed.add(playerId);
-    if (!_someoneCanRaise(bidder)) {
+    if (bidder == null || !_someoneCanRaise(bidder)) {
+      if (bidder == null) {
+        _endRound(winner: null);
+        return null;
+      }
       sub = 'flipping';
       turn = bidder;
       return null;
     }
-    turn = _nextSeat(playerId);
+    turn = _nextOpenSeat(playerId, exclude: {if (bidder != null) bidder!}) ??
+        bidder ??
+        playerId;
     return null;
   }
 
@@ -240,6 +278,69 @@ class SkullGame extends PartyGame {
     return null;
   }
 
+  /// The grace period is over: this seat is gone for good. Fold it and repair
+  /// the round so the seats that are still here always have a legal move.
+  @override
+  void eliminate(String playerId) {
+    super.eliminate(playerId);
+    if (phase != PartyPhase.playing) return;
+    if (sub == 'over' || sub == 'roundOver') return;
+    final live = active;
+    if (live.length <= 1) {
+      // Nobody left to challenge the last player at the table.
+      if (live.length == 1) live.first.score = pointsToWin;
+      phase = PartyPhase.over;
+      sub = 'over';
+      turn = null;
+      bidder = null;
+      return;
+    }
+    switch (sub) {
+      case 'placing':
+        if (_isOut(turn)) turn = _nextSeat(turn ?? playerId);
+        _skipUnplayable();
+        break;
+      case 'bidding':
+        if (bidder == null || _isOut(bidder)) {
+          // The bidder is gone: the bid is cancelled and everybody still at
+          // the table may place again (or open a new bid).
+          bid = 0;
+          bidder = null;
+          flipped = 0;
+          passed.clear();
+          sub = 'placing';
+          turn = _nextSeat(playerId);
+          _skipUnplayable();
+          break;
+        }
+        if (_isOut(turn)) {
+          turn = _nextOpenSeat(turn ?? playerId, exclude: {bidder!}) ?? bidder;
+        }
+        if (!_someoneCanRaise(bidder)) {
+          sub = 'flipping';
+          turn = bidder;
+        }
+        break;
+      case 'flipping':
+        if (bidder == null || _isOut(bidder)) {
+          // Whoever is gone cannot flip: hand the bid to the next live seat.
+          final next = _nextSeat(bidder ?? playerId);
+          if (_isOut(next)) {
+            _endRound(winner: null);
+          } else {
+            bidder = next;
+            turn = next;
+          }
+        }
+        break;
+      case 'discarding':
+        if (bidder == null || _isOut(bidder)) _endRound(winner: null);
+        break;
+      default:
+        break;
+    }
+  }
+
   // ------------------------------------------------------------- internals ---
 
   void _seatPoint(String playerId) {
@@ -250,11 +351,18 @@ class SkullGame extends PartyGame {
   void _advancePlacement() {
     turn = _nextSeat(turn!);
     // Skip seats that cannot act any more.
+    _skipUnplayable();
+  }
+
+  /// Step over seats that cannot act any more (eliminated ones).
+  void _skipUnplayable() {
+    if (seats.isEmpty) return;
     var guard = 0;
     while (guard++ < seats.length * 2) {
-      final s = seat(turn!);
+      final id = turn;
+      final s = id == null ? null : seat(id);
       if (s == null || s.out) {
-        turn = _nextSeat(turn!);
+        turn = _nextSeat(id ?? seats.first.id);
         continue;
       }
       final mine = discs[s.id] ?? const <Disc>[];
@@ -262,11 +370,32 @@ class SkullGame extends PartyGame {
       final onTable = mine.length - inHand;
       // Nothing left to place and nothing on the table: nothing to do.
       if (inHand == 0 && onTable == 0) {
-        turn = _nextSeat(turn!);
+        turn = _nextSeat(s.id);
         continue;
       }
       break;
     }
+  }
+
+  /// The next seat after [from] that is still at the table, neither out nor
+  /// already out of the bidding round, skipping [exclude].
+  String? _nextOpenSeat(String from, {Set<String> exclude = const {}}) {
+    if (seats.isEmpty) return null;
+    var i = seats.indexWhere((s) => s.id == from);
+    if (i < 0) i = seats.length - 1;
+    for (var step = 1; step <= seats.length; step++) {
+      final cand = seats[(i + step) % seats.length];
+      if (cand.out) continue;
+      if (passed.contains(cand.id)) continue;
+      if (exclude.contains(cand.id)) continue;
+      return cand.id;
+    }
+    return null;
+  }
+
+  bool _isOut(String? id) {
+    final s = id == null ? null : seat(id);
+    return s == null || s.out;
   }
 
   /// Everyone out of coasters on the table and nothing more to place would
@@ -317,6 +446,7 @@ class SkullGame extends PartyGame {
   }
 
   void _startRound() {
+    if (seats.isEmpty) return;
     round++;
     pile.clear();
     passed.clear();

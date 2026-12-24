@@ -84,6 +84,29 @@ void _giocaRound(LoveLetterGame g) {
   expect(g.sub, isNot('turn'), reason: 'il round non finisce mai');
 }
 
+/// Porta la partita fino in fondo giocando a caso fra le mosse legali: serve a
+/// provare che il tavolo non si blocca mai, nemmeno dopo un abbandono.
+void _giocaFinoAllaFine(LoveLetterGame g, {int passiMax = 800}) {
+  var passi = 0;
+  while (g.phase != PartyPhase.over && passi++ < passiMax) {
+    if (g.sub == 'roundOver') {
+      final vivo =
+          g.seats.firstWhere((s) => !s.out, orElse: () => g.seats.first);
+      expect(g.intent(vivo.id, 'next'), isNull);
+      continue;
+    }
+    final chi = g.turn;
+    expect(chi, isNotNull, reason: 'nessuno di turno in ${g.sub}');
+    expect(g.seat(chi!)!.out, isFalse,
+        reason: 'in ${g.sub} tocca a un giocatore già uscito ($chi)');
+    final mosse = g.legalMoves(chi);
+    expect(mosse, isNotEmpty, reason: '$chi non ha giocate legali');
+    final m = mosse[passi % mosse.length];
+    expect(g.intent(chi, 'gioca', m), isNull, reason: 'giocata rifiutata: $m');
+  }
+  expect(g.phase, PartyPhase.over, reason: 'la partita non finisce mai');
+}
+
 void main() {
   group('Love Letter — preparazione', () {
     test('deal() distribuisce 16 carte: scarti coperti, mani, mazzo', () {
@@ -663,6 +686,46 @@ void main() {
       expect(guardie.map((m) => m['bersaglio']).toSet(), {'p1', 'p2'});
       expect(g.privateView('p1')['giocate'], isEmpty);
       expect((g.privateView('p0')['mano'] as List), hasLength(2));
+    });
+  });
+
+  group('Love Letter — abbandoni', () {
+    test('se sparisce chi è di turno la partita arriva comunque alla fine', () {
+      for (final seed in [7, 11, 23, 42]) {
+        final g = _table(3, seed: seed);
+        g.deal();
+        expect(g.turn, 'p0');
+        g.eliminate('p0');
+        expect(g.seat('p0')!.out, isTrue);
+        expect(g.hands['p0'], isEmpty);
+        expect(g.discard.map((d) => d['by']), contains('p0'));
+        expect(g.turn, isNot('p0'), reason: 'seed $seed');
+        expect(g.seat(g.turn!)!.out, isFalse, reason: 'seed $seed');
+        _giocaFinoAllaFine(g);
+      }
+    });
+
+    test('se sparisce chi non è di turno il turno resta dov\'era', () {
+      final g = _table(3);
+      g.deal();
+      expect(g.turn, 'p0');
+      g.eliminate('p2');
+      expect(g.seat('p2')!.out, isTrue);
+      expect(g.turn, 'p0');
+      expect(g.sub, 'turn');
+      _giocaFinoAllaFine(g);
+    });
+
+    test('un giocatore uscito o sconosciuto non può giocare', () {
+      final g = _table(3);
+      g.deal();
+      expect(g.intent('p9', 'gioca', {'carta': 'guardia'}),
+          'Giocatore sconosciuto');
+      expect(g.intent('p9', 'next'), 'Giocatore sconosciuto');
+      g.eliminate('p1');
+      expect(g.intent('p1', 'gioca', {'carta': 'guardia'}),
+          'Sei fuori da questo round');
+      expect(g.seat('p0')!.out, isFalse);
     });
   });
 

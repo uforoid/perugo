@@ -17,6 +17,9 @@ class ClientService with MiniNotifier {
   WebSocket? _ws;
   StreamSubscription? _sub;
   String? myId;
+
+  /// Secret handed to this seat by the host; needed to reclaim the seat.
+  String? myToken;
   Map<String, dynamic>? _stateJson;
   bool connected = false;
   String? lastError;
@@ -201,6 +204,7 @@ class ClientService with MiniNotifier {
         't': 'join',
         'name': _name ?? 'Giocatore',
         if (myId != null) 'id': myId,
+        if (myToken != null) 'token': myToken,
       };
 
   void _onMessage(dynamic raw) {
@@ -213,6 +217,7 @@ class ClientService with MiniNotifier {
     switch (m['t']) {
       case 'joined':
         myId = m['you'] as String?;
+        myToken = (m['token'] as String?) ?? myToken;
         _readOwner(m);
         _stateJson = Map<String, dynamic>.from(m['state'] as Map);
         // A (re)join succeeded: we are live again.

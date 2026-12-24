@@ -42,8 +42,11 @@ finisce comunque dopo 8 round).
 - Il **bersaglio non si vede mai** finché non è il momento del risultato: né
   nell'indizio né durante le stime. La media compare solo quando tutti hanno
   votato, così nessuno può copiare.
-- Le **stime degli altri sono visibili** appena le inviano: è come posare la
-  lancetta sul tavolo. Servono a ragionare, non a imbrogliare.
+- Le **stime restano segrete** fino alla fine del round: mentre il round è
+  aperto si vede solo **quanti** hanno già stimato, non **cosa**. Ognuno vede
+  la propria stima sul proprio telefono; tutte le stime compaiono insieme al
+  risultato. Così l'ultimo a stimare non può tirare la media dalla parte
+  giusta.
 - Nessuno può stimare **al posto dell'indovino**: lui ha già parlato con
   l'indizio.
 - Un indizio **vuoto** o più lungo di 60 caratteri viene rifiutato dall'app.
@@ -60,8 +63,8 @@ finisce comunque dopo 8 round).
   conosci vale zero punti.
 - Se il cuneo è vicino a un estremo, usa un esempio **quasi assurdo**: è più
   chiaro di uno "medio".
-- Chi stima per ultimo ha un vantaggio: vede dove si stanno posizionando gli
-  altri e può tirare la media dalla parte giusta.
+- Chi stima per ultimo **non** vede le stime degli altri: ognuno posiziona la
+  propria lancetta alla cieca, e la media si scopre solo alla fine.
 - Non serve essere tutti d'accordo: la media premia la **direzione** giusta, non
   la precisione di una singola stima.
 ''';

@@ -35,6 +35,10 @@ const String codenamesAssassino = 'assassino';
 /// Carte in griglia: 5x5, indice = riga * 5 + colonna.
 const int codenamesCarte = 25;
 
+/// Longest clue word the captain may send. It is echoed to every phone, so it
+/// needs a hard cap.
+const int codenamesParolaMax = 40;
+
 /// Quante parole ha in dotazione ogni squadra.
 const int codenamesParoleBlu = 9;
 const int codenamesParoleRosso = 8;
@@ -208,6 +212,8 @@ class CodenamesGame extends PartyGame {
       [Map<String, dynamic> args = const {}]) {
     if (phase == PartyPhase.lobby) return 'La partita non è ancora iniziata';
     if (phase == PartyPhase.over) return 'La partita è finita';
+    final s = seat(playerId);
+    if (s != null && s.out) return 'Sei fuori dalla partita';
     switch (name) {
       case 'indizio':
         return _indizio(playerId, args);
@@ -223,15 +229,28 @@ class CodenamesGame extends PartyGame {
   String? _indizio(String playerId, Map<String, dynamic> args) {
     if (sub == 'indovinare') return 'L\'indizio è già stato dato';
     if (sub != 'turno') return 'Non è il momento di dare un indizio';
+    // If the captain of the team on turn is gone, a live team-mate takes over
+    // instead of leaving the whole table waiting for a phone that never comes
+    // back.
+    _assicuraCapitano(squadraAttiva);
     if (squadra[playerId] == null) return 'Giocatore non valido';
     if (playerId != capitani[squadraAttiva]) {
       return 'Solo il capitano può dare l\'indizio';
     }
     final parola = '${args['parola'] ?? ''}'.trim();
     if (parola.isEmpty) return 'Scrivi una parola per l\'indizio';
+    if (parola.length > codenamesParolaMax) {
+      return 'La parola dell\'indizio è troppo lunga '
+          '(massimo $codenamesParolaMax caratteri)';
+    }
     final numero = _numero(args['numero']);
     if (numero == null) return 'Numero non valido';
     if (numero < 1) return 'Il numero deve essere almeno 1';
+    final restanti = rimasteDi(squadraAttiva);
+    if (numero > restanti) {
+      return 'Il numero non può superare le carte che restano alla tua squadra '
+          '(massimo $restanti)';
+    }
     indizioParola = parola;
     indizioNumero = numero;
     tentativiTotali = numero + 1;
@@ -301,6 +320,41 @@ class CodenamesGame extends PartyGame {
 
   // ------------------------------------------------------------- internals ---
 
+  /// Live seats of a team.
+  List<PartySeat> _viviDi(String squadraId) => seats
+      .where((s) => squadra[s.id] == squadraId && !s.out)
+      .toList(growable: false);
+
+  /// Keeps a team's captain on a live seat: if the captain dropped out, the
+  /// first live team-mate is promoted, so the team can always give a clue and
+  /// the view still shows a captain.
+  void _assicuraCapitano(String squadraId) {
+    final attuale = capitani[squadraId];
+    final cap = attuale == null ? null : seat(attuale);
+    if (cap != null && !cap.out) return;
+    final vivi = _viviDi(squadraId);
+    if (vivi.isEmpty) return;
+    final nuovo = vivi.first;
+    for (final s in seats.where((s) => squadra[s.id] == squadraId)) {
+      ruolo[s.id] = s.id == nuovo.id ? 'capitano' : 'agente';
+    }
+    capitani[squadraId] = nuovo.id;
+  }
+
+  /// A seat dropped out: re-elect the captains and, if the team on turn has no
+  /// live player left, hand the turn to the other team.
+  @override
+  void eliminate(String playerId) {
+    if (seat(playerId) == null) return;
+    super.eliminate(playerId);
+    if (phase != PartyPhase.playing) return;
+    _assicuraCapitano(codenamesBlu);
+    _assicuraCapitano(codenamesRosso);
+    if (_viviDi(squadraAttiva).isEmpty && _viviDi(squadraAvversaria).isNotEmpty) {
+      _cambiaTurno();
+    }
+  }
+
   void _cambiaTurno() {
     squadraAttiva = squadraAvversaria;
     sub = 'turno';
@@ -308,6 +362,7 @@ class CodenamesGame extends PartyGame {
     indizioNumero = 0;
     tentativiRimasti = 0;
     tentativiTotali = 0;
+    _assicuraCapitano(squadraAttiva);
   }
 
   void _fine(String vincitore, String motivo) {
@@ -323,8 +378,16 @@ class CodenamesGame extends PartyGame {
   int? _numero(dynamic raw) {
     if (raw == null) return null;
     if (raw is int) return raw;
-    if (raw is num) return raw.toInt();
-    return int.tryParse('$raw'.trim());
+    if (raw is num) {
+      if (!raw.isFinite) return null;
+      return raw == raw.truncateToDouble() ? raw.toInt() : null;
+    }
+    final s = '$raw'.trim();
+    final i = int.tryParse(s);
+    if (i != null) return i;
+    final d = double.tryParse(s);
+    if (d == null || !d.isFinite || d != d.truncateToDouble()) return null;
+    return d.toInt();
   }
 
   String _nomeSquadra(String colore) =>

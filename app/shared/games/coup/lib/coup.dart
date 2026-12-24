@@ -252,12 +252,15 @@ class CoupGame extends PartyGame {
 
     String? tgt;
     if (azioniConBersaglio.contains(tipo)) {
-      tgt = args['bersaglio'] as String?;
-      if (tgt == null || tgt.isEmpty) return 'Scegli un bersaglio';
-      if (tgt == playerId) return 'Non puoi prendere di mira te stesso';
-      final s = seat(tgt);
+      // Never cast: a wrong-typed target must be refused, not blow up.
+      final raw = args['bersaglio'];
+      final scelto = raw == null ? '' : '$raw';
+      if (scelto.isEmpty) return 'Scegli un bersaglio';
+      if (scelto == playerId) return 'Non puoi prendere di mira te stesso';
+      final s = seat(scelto);
       if (s == null) return 'Bersaglio non valido';
-      if (!_vivo(tgt)) return 'Quel giocatore è già fuori';
+      if (!_vivo(scelto)) return 'Quel giocatore è già fuori';
+      tgt = scelto;
     } else {
       tgt = null;
     }

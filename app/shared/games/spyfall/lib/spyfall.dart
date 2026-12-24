@@ -48,7 +48,7 @@ const String spyfallGiocatori = 'giocatori';
 ///
 /// The public state machine (`sub`) is:
 ///   * `turno` — players question each other out loud, the clock runs
-///   * `voto` — a vote is open, the clock is frozen
+///   * `voto` — a vote is open, the clock keeps running
 ///   * `indovina` — reserved: the spy is naming the location
 ///   * `over` — the round is decided, `publicView()['result']` holds the winner
 class SpyfallGame extends PartyGame {
@@ -128,7 +128,9 @@ class SpyfallGame extends PartyGame {
   @override
   void tick(Duration dt) {
     if (phase != PartyPhase.playing) return;
-    if (sub != 'turno') return; // the vote freezes the clock
+    // The clock runs during the turn and while a vote is open: a table that
+    // never votes must not freeze the countdown for ever.
+    if (sub != 'turno' && sub != 'voto') return;
     if (_msLeft <= 0) return;
     _msLeft -= dt.inMilliseconds;
     if (_msLeft <= 0) {
@@ -136,7 +138,9 @@ class SpyfallGame extends PartyGame {
       timeLeft = 0;
       _finisci(
         vincitore: spyfallSpia,
-        motivo: 'Tempo scaduto: la spia non è stata scoperta',
+        motivo: sub == 'voto'
+            ? 'Tempo scaduto durante la votazione: la spia la fa franca'
+            : 'Tempo scaduto: la spia non è stata scoperta',
       );
       return;
     }
@@ -186,6 +190,7 @@ class SpyfallGame extends PartyGame {
     if (bersaglio != 'nessuno') {
       final t = seat(bersaglio);
       if (t == null) return 'Bersaglio non valido';
+      if (t.out) return '${t.name} non è più in gioco';
     }
     voti[playerId] = bersaglio;
 
@@ -193,6 +198,26 @@ class SpyfallGame extends PartyGame {
     final attesi = votanti.map((p) => p.id).toSet();
     if (voti.keys.toSet().containsAll(attesi)) _scrutina();
     return null;
+  }
+
+  // ---------------------------------------------------------- seat lifecycle ---
+
+  /// A phone is gone for good: the seat leaves the vote and, if it was the last
+  /// one missing, the count is closed here instead of waiting for ever.
+  @override
+  void eliminate(String playerId) {
+    final s = seat(playerId);
+    if (s == null || s.out) return;
+    super.eliminate(playerId);
+    if (phase != PartyPhase.playing) return;
+    if (sub == 'voto') _forseScrutina();
+  }
+
+  /// Closes the vote when every seat that is still in the game has voted.
+  void _forseScrutina() {
+    if (sub != 'voto') return;
+    final attesi = votanti.map((p) => p.id).toSet();
+    if (voti.keys.toSet().containsAll(attesi)) _scrutina();
   }
 
   String? _indovina(String playerId, dynamic rawLuogo) {
@@ -233,7 +258,10 @@ class SpyfallGame extends PartyGame {
   /// the game.
   void _scrutina() {
     final conteggi = <String, int>{};
-    for (final b in voti.values) {
+    for (final e in voti.entries) {
+      // Il voto di un seat che ha lasciato il tavolo non conta più.
+      if (seat(e.key)?.out ?? true) continue;
+      final b = e.value;
       if (b == 'nessuno') continue;
       conteggi[b] = (conteggi[b] ?? 0) + 1;
     }
@@ -313,6 +341,9 @@ class SpyfallGame extends PartyGame {
 
   @override
   Map<String, dynamic> privateView(String playerId) {
+    // Chi non è seduto (per esempio il telefono host, che chiede viewFor('host'))
+    // non deve ricevere nulla: nemmeno il luogo segreto.
+    if (seat(playerId) == null) return <String, dynamic>{};
     final sonoSpia = playerId == spia;
     return {
       'ruolo': sonoSpia ? 'spia' : 'giocatore',

@@ -48,6 +48,27 @@ void _missione(AvalonGame g, {Set<String> traditori = const {}}) {
   }
 }
 
+/// Una squadra della taglia giusta che contiene tutti i [dentro] indicati.
+List<String> _squadraCon(AvalonGame g, List<String> dentro) {
+  final ids = [...dentro];
+  for (final s in g.active) {
+    if (ids.length >= g.dimensione) break;
+    if (!ids.contains(s.id)) ids.add(s.id);
+  }
+  return ids.take(g.dimensione).toList(growable: false);
+}
+
+/// Gioca una missione intera: il capo propone, tutti votano sì, i [traditori]
+/// membri della squadra fanno fallire.
+void _giocaMissione(AvalonGame g,
+    {Set<String> traditori = const {}, List<String>? squadra}) {
+  final ids = squadra ??
+      g.active.take(g.dimensione).map((s) => s.id).toList(growable: false);
+  expect(_proponi(g, ids), isNull);
+  _vota(g);
+  _missione(g, traditori: traditori);
+}
+
 /// Porta la partita fino in fondo giocando sempre mosse legali: tutti votano
 /// sì, nessuno fa fallire le missioni, l'Assassino colpisce Merlino.
 void _giocaFinoAllaFine(AvalonGame g) {
@@ -682,6 +703,150 @@ void main() {
       final g = _tavolo(5);
       g.deal();
       expect(g.intent('p0', 'balla'), 'Azione sconosciuta');
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  group('Avalon — regole di dettaglio e seat che spariscono', () {
+    test('alla quarta missione con 7+ giocatori serve più di un traditore', () {
+      // 7 giocatori, tre malvagi: la quarta missione ha taglia 4.
+      final g = _tavolo(7);
+      g.deal();
+      expect(g.taglie, [2, 3, 3, 4, 4]);
+      final malvagi = _malvagi(g);
+      expect(malvagi.length, 3);
+      // Prime tre missioni: due riuscite e una fallita (mai tre riuscite,
+      // altrimenti la partita finirebbe prima della quarta).
+      _giocaMissione(g);
+      _giocaMissione(g);
+      _giocaMissione(g, traditori: {malvagi.first}, squadra: _squadraCon(g, [malvagi.first]));
+      expect(g.missione, 3);
+      expect(g.missioni.map((m) => m['esito']).toList(),
+          ['riuscita', 'riuscita', 'fallita']);
+      // Quarta missione con UN solo traditore: la missione riesce.
+      final team = _squadraCon(g, [malvagi.first]);
+      expect(team.length, 4);
+      _giocaMissione(g, traditori: {malvagi.first}, squadra: team);
+      expect(g.missioni.last['missione'], 4);
+      expect(g.missioni.last['esito'], 'riuscita',
+          reason: 'con 7+ giocatori una sola carta fallimento non basta');
+    });
+
+    test('alla quarta missione due traditori fanno fallire la missione', () {
+      final g = _tavolo(7);
+      g.deal();
+      final malvagi = _malvagi(g);
+      _giocaMissione(g);
+      _giocaMissione(g);
+      _giocaMissione(g, traditori: {malvagi.first}, squadra: _squadraCon(g, [malvagi.first]));
+      expect(g.missione, 3);
+      // Quarta missione con DUE traditori: la missione fallisce.
+      final team = _squadraCon(g, [malvagi[0], malvagi[1]]);
+      expect(team.length, 4);
+      _giocaMissione(g, traditori: {malvagi[0], malvagi[1]}, squadra: team);
+      expect(g.missioni.last['missione'], 4);
+      expect(g.missioni.last['esito'], 'fallita');
+      expect(g.phase, PartyPhase.playing);
+    });
+
+    test('con 6 giocatori la quarta missione cade con un solo traditore', () {
+      final g = _tavolo(6);
+      g.deal();
+      final malvagi = _malvagi(g);
+      _giocaMissione(g);
+      _giocaMissione(g);
+      _giocaMissione(g, traditori: {malvagi.first}, squadra: _squadraCon(g, [malvagi.first]));
+      expect(g.missione, 3);
+      expect(g.taglie, [2, 3, 4, 3, 4]);
+      _giocaMissione(g, traditori: {malvagi.first}, squadra: _squadraCon(g, [malvagi.first]));
+      expect(g.missioni.last['esito'], 'fallita');
+    });
+
+    test('il voto si chiude se sparisce un membro della squadra', () {
+      final g = _tavolo(6);
+      g.deal();
+      final capo = g.capo!;
+      final squadra = _squadraCon(g, [capo]);
+      expect(_proponi(g, squadra), isNull);
+      expect(g.sub, 'voto');
+      // Tutti votano tranne due seat, che spariscono.
+      final restanti = g.active.map((s) => s.id).toList(growable: false);
+      for (final id in restanti.take(restanti.length - 2)) {
+        expect(g.intent(id, 'voto', {'si': true}), isNull);
+      }
+      expect(g.sub, 'voto');
+      g.eliminate(restanti[restanti.length - 2]);
+      expect(g.sub, 'voto');
+      g.eliminate(restanti.last);
+      expect(g.sub, 'missione');
+      expect(g.phase, PartyPhase.playing);
+    });
+
+    test('la missione si chiude se sparisce un membro della squadra', () {
+      final g = _tavolo(6);
+      g.deal();
+      final squadra = _squadraCon(g, [g.capo!]);
+      expect(_proponi(g, squadra), isNull);
+      _vota(g);
+      expect(g.sub, 'missione');
+      // Un membro sceglie, l'altro sparisce: la missione deve chiudersi.
+      final resta = squadra.first;
+      final sparisce = squadra[1];
+      expect(g.intent(resta, 'missione', {'fallisci': false}), isNull);
+      expect(g.sub, 'missione');
+      g.eliminate(sparisce);
+      expect(g.sub, 'proposta');
+      expect(g.missioni.length, 1);
+      expect(g.missioni.first['esito'], 'riuscita');
+      // Il seat uscito non può più scegliere nulla.
+      expect(g.rifiuti, 0);
+    });
+
+    test('se sparisce il capo il comando passa a un seat vivo', () {
+      final g = _tavolo(6);
+      g.deal();
+      final capo = g.capo!;
+      expect(capo, isNotNull);
+      g.eliminate(capo);
+      expect(g.capo, isNot(capo));
+      expect(g.seat(g.capo!)!.out, isFalse);
+      expect(g.intent(g.capo!, 'proposta',
+          {'squadra': _squadraCon(g, [g.capo!])}), isNull);
+      expect(g.sub, 'voto');
+    });
+
+    test('se sparisce l\'Assassino il colpo passa a un altro malvagio', () {
+      final g = _tavolo(8);
+      g.deal();
+      for (var i = 0; i < 3; i++) {
+        _giocaMissione(g);
+      }
+      expect(g.sub, 'assassino');
+      final assassino = _chi(g, 'assassino');
+      g.eliminate(assassino);
+      expect(g.phase, PartyPhase.playing, reason: 'il colpo non è sparito');
+      expect(g.sub, 'assassino');
+      final altro = _malvagi(g).firstWhere((id) => id != assassino && !g.seat(id)!.out);
+      expect(g.intent(assassino, 'assassina', {'bersaglio': _chi(g, 'merlino')}),
+          'Non sei più in gioco');
+      expect(g.intent(altro, 'assassina', {'bersaglio': _chi(g, 'merlino')}),
+          isNull);
+      expect(g.phase, PartyPhase.over);
+      expect((g.publicView()['result'] as Map)['vincitore'], 'malvagi');
+    });
+
+    test('se spariscono tutti i malvagi il colpo finale non si spara', () {
+      final g = _tavolo(5);
+      g.deal();
+      for (var i = 0; i < 3; i++) {
+        _giocaMissione(g);
+      }
+      expect(g.sub, 'assassino');
+      // A 5 giocatori c'è un solo malvagio: l'Assassino.
+      g.eliminate(_chi(g, 'assassino'));
+      expect(g.phase, PartyPhase.over);
+      expect(g.sub, 'over');
+      expect((g.publicView()['result'] as Map)['vincitore'], 'buoni');
     });
   });
 

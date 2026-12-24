@@ -82,6 +82,10 @@ class PartyRoomServer with MiniNotifier {
   final Map<String, List<DateTime>> _createHits = {};
   final Map<String, List<DateTime>> _probeHits = {};
 
+  /// How many per-IP entries the throttles hold (used by the tests that check
+  /// the bookkeeping is swept and cannot grow without bound).
+  int get throttleKeysForTest => _createHits.length + _probeHits.length;
+
   int roomsCreatedTotal = 0;
   int roomsExpiredTotal = 0;
   String? lastError;
@@ -203,6 +207,11 @@ class PartyRoomServer with MiniNotifier {
   }
 
   Future<void> _openSocket(HttpRequest req, String ip) async {
+    // Same budget as the room probe: without this the socket path is an
+    // unthrottled oracle to enumerate room codes with.
+    if (!_allow(_probeHits, ip, probePerMinute)) {
+      return _json(req, 429, {'error': 'troppe richieste'});
+    }
     final code = (req.uri.queryParameters['code'] ?? '').toUpperCase();
     final room = _rooms[code];
     if (room == null) {
@@ -221,9 +230,16 @@ class PartyRoomServer with MiniNotifier {
   // ---------------------------------------------------------------- helpers ---
 
   String _clientIp(HttpRequest req) {
+    // nginx sets X-Real-IP from $remote_addr, which the client cannot forge.
+    final real = req.headers.value('x-real-ip');
+    if (real != null && real.trim().isNotEmpty) return real.trim();
+    // Fall back to the LAST X-Forwarded-For entry: nginx appends the peer it
+    // saw, while everything the client sent sits to its left.
     final fwd = req.headers.value('x-forwarded-for');
-    if (fwd != null && fwd.trim().isNotEmpty)
-      return fwd.split(',').first.trim();
+    if (fwd != null && fwd.trim().isNotEmpty) {
+      final parts = fwd.split(',').where((e) => e.trim().isNotEmpty).toList();
+      if (parts.isNotEmpty) return parts.last.trim();
+    }
     return req.connectionInfo?.remoteAddress.address ?? 'unknown';
   }
 
@@ -255,13 +271,28 @@ class PartyRoomServer with MiniNotifier {
       ).join();
       if (!_rooms.containsKey(code)) return code;
     }
-    return '${DateTime.now().microsecondsSinceEpoch}'.substring(6);
+    // Never fall back to anything time-derived (predictable): keep drawing.
+    return List.generate(
+      kPartyRoomCodeLength + 2,
+      (_) => kPartyRoomCodeAlphabet[_rng.nextInt(kPartyRoomCodeAlphabet.length)],
+    ).join();
   }
 
   void sweepNow() => _sweep();
 
   void _sweep() {
     final now = DateTime.now();
+    // Throttle bookkeeping: drop keys whose window has expired, so a flood of
+    // (possibly spoofed) addresses cannot grow these maps for ever.
+    void prune(Map<String, List<DateTime>> hits) {
+      hits.removeWhere((_, list) {
+        list.removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
+        return list.isEmpty;
+      });
+    }
+
+    prune(_createHits);
+    prune(_probeHits);
     final dead = <String>[];
     for (final r in _rooms.values) {
       if (r.isEmpty && now.difference(r.touched) > emptyRoomTtl) {

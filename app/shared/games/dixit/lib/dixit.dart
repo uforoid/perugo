@@ -166,6 +166,9 @@ class DixitGame extends PartyGame {
       [Map<String, dynamic> args = const {}]) {
     if (phase == PartyPhase.lobby) return 'La partita non è ancora iniziata';
     if (phase == PartyPhase.over) return 'La partita è finita';
+    final s = seat(playerId);
+    if (s == null) return 'Giocatore sconosciuto';
+    if (s.out) return 'Sei fuori dalla partita';
     switch (name) {
       case 'racconto':
         return _racconto(playerId, args);
@@ -174,7 +177,7 @@ class DixitGame extends PartyGame {
       case 'voto':
         return _voto(playerId, args);
       case 'prossimo':
-        return _prossimo();
+        return _prossimo(playerId);
       default:
         return 'Azione sconosciuta';
     }
@@ -203,7 +206,9 @@ class DixitGame extends PartyGame {
     sub = kDixitScelta;
     deveScegliere = <String>{
       for (final o in seats)
-        if (o.id != narratore && (mani[o.id] ?? const <int>[]).isNotEmpty)
+        if (o.id != narratore &&
+            !o.out &&
+            (mani[o.id] ?? const <int>[]).isNotEmpty)
           o.id,
     };
     // Nobody can choose (only possible if the deck were completely empty):
@@ -261,9 +266,34 @@ class DixitGame extends PartyGame {
     return null;
   }
 
-  /// Every seat but the storyteller: they choose and they vote.
+  /// Every live seat but the storyteller: they choose and they vote.
   List<String> get _elettori =>
-      [for (final s in seats) if (s.id != narratore) s.id];
+      [for (final s in seats) if (s.id != narratore && !s.out) s.id];
+
+  // ----------------------------------------------------------------- fughe ---
+
+  /// A seat whose grace period expired leaves the round: drop it from the
+  /// awaited sets, and if that was the last thing the phase was waiting for,
+  /// advance the round instead of waiting for a phone that never comes back.
+  @override
+  void eliminate(String playerId) {
+    final s = seat(playerId);
+    super.eliminate(playerId);
+    if (s == null) return;
+    if (phase != PartyPhase.playing) return;
+    deveScegliere.remove(playerId);
+    if (sub == kDixitRacconto) {
+      // The storyteller vanished before writing the clue: the story passes to
+      // the next live seat instead of waiting for a phone that is gone.
+      if (playerId == narratore) narratore = _prossimoNarratore();
+      return;
+    }
+    if (sub == kDixitScelta) {
+      if (deveScegliere.every(scelte.containsKey)) _apriTavolo();
+    } else if (sub == kDixitVoto) {
+      if (_elettori.every(voti.containsKey)) _risolvi();
+    }
+  }
 
   // 4. risultato
 
@@ -375,8 +405,9 @@ class DixitGame extends PartyGame {
 
   // ------------------------------------------------------------- next round ---
 
-  String? _prossimo() {
+  String? _prossimo(String playerId) {
     if (sub != kDixitRisultato) return 'Il round non è finito';
+    if (seat(playerId) == null) return 'Giocatore sconosciuto';
     scarti.addAll(tavolo);
     _iniziaRound(narratore: _prossimoNarratore());
     return null;
@@ -385,8 +416,13 @@ class DixitGame extends PartyGame {
   String? _prossimoNarratore() {
     if (seats.isEmpty) return null;
     final i = seats.indexWhere((s) => s.id == narratore);
-    if (i < 0) return seats.first.id;
-    return seats[(i + 1) % seats.length].id;
+    // The next storyteller is the next live seat clockwise.
+    final base = i < 0 ? -1 : i;
+    for (var k = 1; k <= seats.length; k++) {
+      final s = seats[(base + k) % seats.length];
+      if (!s.out) return s.id;
+    }
+    return seats.first.id;
   }
 
   // ----------------------------------------------------------------- views ---
@@ -407,8 +443,6 @@ class DixitGame extends PartyGame {
       };
     }).toList(growable: false);
 
-    final votanti = seats.where((s) => s.id != narratore).length;
-
     return {
       'round': round,
       'sub': sub,
@@ -423,7 +457,7 @@ class DixitGame extends PartyGame {
       'votato': voti.keys.toList(growable: false),
       'attesaScelte':
           deveScegliere.where((id) => !scelte.containsKey(id)).length,
-      'attesaVoti': votanti - voti.length,
+      'attesaVoti': _elettori.where((id) => !voti.containsKey(id)).length,
       'players': players,
       'rivelazione': rivelazione,
       'result': result,
@@ -434,19 +468,24 @@ class DixitGame extends PartyGame {
   Map<String, dynamic> privateView(String playerId) {
     final mano = mani[playerId] ?? const <int>[];
     final sonoNarratore = playerId == narratore;
+    final mio = seat(playerId);
+    final vivo = mio != null && !mio.out;
     final possoRaccontare = phase == PartyPhase.playing &&
         sub == kDixitRacconto &&
         sonoNarratore &&
+        vivo &&
         mano.isNotEmpty;
     final possoScegliere = phase == PartyPhase.playing &&
         sub == kDixitScelta &&
         !sonoNarratore &&
+        vivo &&
         deveScegliere.contains(playerId) &&
         !scelte.containsKey(playerId) &&
         mano.isNotEmpty;
     final possoVotare = phase == PartyPhase.playing &&
         sub == kDixitVoto &&
         !sonoNarratore &&
+        vivo &&
         !voti.containsKey(playerId);
     final votabili = possoVotare
         ? [
@@ -468,10 +507,13 @@ class DixitGame extends PartyGame {
     };
   }
 
-  /// Card id from an intent argument; null when it is not a number.
+  /// Card id from an intent argument; null when it is not a whole number.
   int? _carta(dynamic v) {
     if (v is int) return v;
-    if (v is num) return v.toInt();
+    if (v is num) {
+      if (!v.isFinite) return null;
+      return v == v.truncateToDouble() ? v.toInt() : null;
+    }
     if (v is String) return int.tryParse(v.trim());
     return null;
   }

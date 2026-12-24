@@ -140,18 +140,29 @@ void main() {
       expect('${res['motivo']}', contains('Tempo scaduto'));
     });
 
-    test('the clock does not run while a vote is open', () {
+    test('the clock keeps running while a vote is open', () {
       final g = _table(4);
       g.deal();
       g.tick(const Duration(seconds: 30));
       expect(g.timeLeft, 330);
       expect(g.intent('p1', 'accusa'), isNull);
       expect(g.sub, 'voto');
-      g.tick(const Duration(seconds: 500));
-      expect(g.timeLeft, 330);
-      expect(g.phase, PartyPhase.playing);
       // A second accusation cannot open a second vote.
       expect(g.intent('p2', 'accusa'), 'La votazione è già aperta');
+      // The countdown must not freeze: a table that never votes still ends.
+      g.tick(const Duration(seconds: 10));
+      expect(g.timeLeft, 320);
+      expect(g.publicView()['timeLeft'], 320);
+      g.tick(const Duration(seconds: 319));
+      expect(g.timeLeft, 1);
+      expect(g.phase, PartyPhase.playing);
+      g.tick(const Duration(seconds: 1));
+      expect(g.timeLeft, 0);
+      expect(g.phase, PartyPhase.over);
+      expect(g.sub, 'over');
+      final res = g.publicView()['result'] as Map;
+      expect(res['vincitore'], 'spia');
+      expect('${res['motivo']}', contains('Tempo scaduto'));
     });
 
     test('the clock stops once the match is over', () {
@@ -274,16 +285,53 @@ void main() {
       final g = _table(4);
       g.deal();
       final spia = _spia(g);
-      g.eliminate('p3');
-      expect(g.intent('p3', 'accusa'), 'Sei fuori dalla partita');
-      g.intent('p0', 'accusa');
-      expect(g.intent('p3', 'voto', {'bersaglio': spia}), 'Sei fuori dalla partita');
+      // The seat that drops out is not the spy: voting an out seat is refused.
+      final fuori = g.seats.firstWhere((s) => s.id != spia).id;
+      g.eliminate(fuori);
+      expect(g.intent(fuori, 'accusa'), 'Sei fuori dalla partita');
+      expect(g.intent(g.votanti.first.id, 'accusa'), isNull);
+      expect(g.intent(fuori, 'voto', {'bersaglio': spia}),
+          'Sei fuori dalla partita');
       expect(g.publicView()['devonoVotare'], 3);
-      for (final id in ['p0', 'p1', 'p2']) {
-        expect(g.intent(id, 'voto', {'bersaglio': spia}), isNull);
+      for (final s in g.votanti.toList()) {
+        expect(g.intent(s.id, 'voto', {'bersaglio': spia}), isNull);
       }
       expect(g.phase, PartyPhase.over);
       expect((g.publicView()['result'] as Map)['vincitore'], 'giocatori');
+    });
+
+    test('a vote for a seat that left the table is refused', () {
+      final g = _table(5);
+      g.deal();
+      g.eliminate('p4');
+      expect(g.intent('p0', 'accusa'), isNull);
+      expect(g.intent('p0', 'voto', {'bersaglio': 'p4'}),
+          'Gioc4 non è più in gioco');
+      expect(g.voti.containsKey('p0'), isFalse);
+      expect(g.intent('p4', 'voto', {'bersaglio': 'p1'}),
+          'Sei fuori dalla partita');
+      expect(g.sub, 'voto');
+    });
+
+    test('a vote closes when the last voters are eliminated', () {
+      final g = _table(5);
+      g.deal();
+      final spia = _spia(g);
+      expect(g.intent('p0', 'accusa'), isNull);
+      // Three of the five vote the spy.
+      for (final id in ['p0', 'p1', 'p2']) {
+        expect(g.intent(id, 'voto', {'bersaglio': spia}), isNull);
+      }
+      expect(g.sub, 'voto');
+      // The two who never voted drop out: the count must close anyway.
+      g.eliminate('p3');
+      expect(g.sub, 'voto');
+      g.eliminate('p4');
+      expect(g.phase, PartyPhase.over);
+      expect(g.sub, 'over');
+      final res = g.publicView()['result'] as Map;
+      expect(res['vincitore'], 'giocatori');
+      expect(res['spia'], spia);
     });
 
     test('nobody can vote or accuse after the match is over', () {
@@ -433,6 +481,20 @@ void main() {
           expect(me.contains('"spia"'), false);
         }
       }
+    });
+
+    test('a phone that is not seated gets no location at all', () {
+      final g = _table(5);
+      g.deal();
+      // The host phone asks viewFor('host') without holding a seat.
+      expect(g.privateView('not_a_player')['luogo'], isNull);
+      expect(g.privateView('not_a_player'), isEmpty);
+      expect(g.privateView('host')['luogo'], isNull);
+      expect(g.privateView('host')['ruolo'], isNull);
+      expect(jsonEncode(g.viewFor('host')).contains('${g.luogo}'), isFalse);
+      // A seated player still gets the place, the spy still does not.
+      expect(g.privateView(_innocente(g))['luogo'], g.luogo);
+      expect(g.privateView(_spia(g))['luogo'], isNull);
     });
 
     test('the whole match is revealed once it is over', () {

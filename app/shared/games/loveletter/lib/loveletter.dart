@@ -226,6 +226,9 @@ class LoveLetterGame extends PartyGame {
   String? intent(String playerId, String name,
       [Map<String, dynamic> args = const {}]) {
     if (phase == PartyPhase.lobby) return 'La partita non è ancora iniziata';
+    final s = seat(playerId);
+    if (s == null) return 'Giocatore sconosciuto';
+    if (s.out && name != 'next') return 'Sei fuori da questo round';
     switch (name) {
       case 'gioca':
         return _play(playerId, args);
@@ -234,6 +237,35 @@ class LoveLetterGame extends PartyGame {
       default:
         return 'Azione sconosciuta';
     }
+  }
+
+  /// The grace period expired: the seat is gone for good. Its cards go face up
+  /// on the table like any other elimination, and if it held the turn the turn
+  /// moves on, so the round (and the match) can still finish.
+  @override
+  void eliminate(String playerId) {
+    final s = seat(playerId);
+    if (s == null) return;
+    super.eliminate(playerId);
+    if (phase != PartyPhase.playing) return;
+    if (s.out && hands[playerId] != null) _eliminate(playerId, 'abbandono');
+    if (sub != 'turn') return;
+    _checkEnd();
+    if (sub != 'turn') return;
+    if (turn != null && !_isOut(turn!)) return;
+    final next = turn == null
+        ? (active.isEmpty ? null : active.first.id)
+        : _nextActive(turn!);
+    if (next == null) {
+      _endRoundByDeck();
+    } else {
+      _beginTurn(next);
+    }
+  }
+
+  bool _isOut(String id) {
+    final s = seat(id);
+    return s == null || s.out;
   }
 
   String? _next() {
@@ -673,6 +705,7 @@ class LoveLetterGame extends PartyGame {
     'barone': 'confronto del Barone',
     'principe': 'scartata dal Principe',
     'principessa': 'Principessa',
+    'abbandono': 'abbandono',
   };
 
   @override

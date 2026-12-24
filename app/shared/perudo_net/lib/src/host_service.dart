@@ -34,6 +34,14 @@ class HostService with MiniNotifier {
   final Map<String, WebSocket> _sockets = {};
   final Set<String> _ready = {};
   final Map<String, Timer> _graceTimers = {};
+
+  /// Secret handed to a seat when it first joins: reconnecting needs the id
+  /// AND this token, so a stranger cannot take a seat over.
+  final Map<String, String> _seatTokens = {};
+  final Random _tokenRng = Random.secure();
+
+  /// Largest frame accepted from a phone.
+  static const int maxFrameBytes = 64 * 1024;
   String? hostPlayerId;
   String? lastError;
 
@@ -193,9 +201,18 @@ class HostService with MiniNotifier {
   void handleSocket(WebSocket ws) {
     String? playerId;
     ws.listen((raw) {
+      // A phone only ever sends short JSON: refuse anything huge instead of
+      // decoding it.
+      if (raw is! String || raw.length > maxFrameBytes) {
+        try {
+          ws.add(jsonEncode({'t': 'error', 'msg': 'Messaggio troppo grande'}));
+          ws.close();
+        } catch (_) {}
+        return;
+      }
       Map<String, dynamic> m;
       try {
-        m = jsonDecode(raw as String) as Map<String, dynamic>;
+        m = jsonDecode(raw) as Map<String, dynamic>;
       } catch (_) {
         return;
       }
@@ -203,8 +220,8 @@ class HostService with MiniNotifier {
       try {
         switch (t) {
           case 'join':
-            final id =
-                _onJoin(ws, (m['name'] as String?)?.trim(), m['id'] as String?);
+            final id = _onJoin(ws, (m['name'] as String?)?.trim(),
+                m['id'] as String?, m['token'] as String?);
             if (id == null) {
               ws.add(jsonEncode({
                 't': 'error',
@@ -223,7 +240,9 @@ class HostService with MiniNotifier {
             _onAction(playerId!, m);
         }
       } catch (e) {
-        ws.add(jsonEncode({'t': 'error', 'msg': '$e'}));
+        // Log the real exception host-side; the phone gets a readable message.
+        lastError = '$e';
+        ws.add(jsonEncode({'t': 'error', 'msg': 'Azione non valida'}));
       }
     }, onDone: () {
       if (playerId != null) _onLeave(playerId!);
@@ -232,9 +251,18 @@ class HostService with MiniNotifier {
     });
   }
 
-  String? _onJoin(WebSocket ws, String? name, String? requestedId) {
-    // Reconnecting after a blip: the seat is still there.
+  String _newSeatToken() {
+    final bytes = List<int>.generate(16, (_) => _tokenRng.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  String? _onJoin(
+      WebSocket ws, String? name, String? requestedId, String? token) {
+    // Reconnecting after a blip: the seat is still there, and the phone proves
+    // it owns it with the token handed out when the seat was created.
     if (requestedId != null && game.phase != Phase.lobby) {
+      final expected = _seatTokens[requestedId];
+      if (expected == null || token == null || token != expected) return null;
       final seat = game.players.where((p) => p.id == requestedId).toList();
       if (seat.isNotEmpty && game.reconnectPlayer(requestedId)) {
         _graceTimers.remove(requestedId)?.cancel();
@@ -242,6 +270,7 @@ class HostService with MiniNotifier {
         ws.add(jsonEncode({
           't': 'joined',
           'you': requestedId,
+          'token': expected,
           'owner': ownerId,
           'state': game.toViewFor(requestedId),
         }));
@@ -251,10 +280,15 @@ class HostService with MiniNotifier {
       return null;
     }
     if (game.phase != Phase.lobby) return null;
-    final id =
-        requestedId ?? 'p${DateTime.now().microsecondsSinceEpoch % 1000000}';
+    // An id is only reused when this phone already owns it (same token).
+    String? wanted;
+    if (requestedId != null && _seatTokens[requestedId] == token) {
+      wanted = requestedId;
+    }
+    final id = wanted ?? 'p${DateTime.now().microsecondsSinceEpoch % 1000000}';
     final cleanName = (name ?? '').isEmpty ? 'Giocatore' : name!;
     if (!game.addPlayer(id, cleanName)) return null;
+    final issued = _seatTokens[id] ??= _newSeatToken();
     // Online rooms have no local host device: whoever opens the room first
     // owns it and is the only one allowed to start the match.
     if (_headless && ownerId == null) ownerId = id;
@@ -262,6 +296,7 @@ class HostService with MiniNotifier {
     ws.add(jsonEncode({
       't': 'joined',
       'you': id,
+      'token': issued,
       'owner': ownerId,
       'state': game.toViewFor(id),
     }));
@@ -278,6 +313,7 @@ class HostService with MiniNotifier {
       ownerId = _sockets.isEmpty ? null : _sockets.keys.first;
     }
     if (game.phase == Phase.lobby) {
+      _seatTokens.remove(id);
       game.removePlayer(id);
       _announceNow();
     } else {
@@ -288,6 +324,7 @@ class HostService with MiniNotifier {
         _graceTimers.remove(id);
         if (_sockets.containsKey(id)) return; // it came back in time
         game.eliminatePlayer(id);
+        _seatTokens.remove(id);
         _broadcast();
       });
     }
@@ -327,7 +364,11 @@ class HostService with MiniNotifier {
         break;
       case 'restart':
         if (ownerId != null && playerId == ownerId) {
-          restart();
+          if (game.phase != Phase.gameOver) {
+            err = 'La partita non è ancora finita';
+          } else {
+            restart();
+          }
         } else {
           err = 'Solo chi ha creato la stanza può ricominciare';
         }
@@ -361,6 +402,11 @@ class HostService with MiniNotifier {
   void startGame() {
     _ready.clear();
     _pruneGhosts();
+    // A table below minPlayers cannot play.
+    if (!game.canStart) {
+      notifyListeners();
+      return;
+    }
     game.startGame(_rng);
     _broadcast();
   }
@@ -435,7 +481,14 @@ class HostService with MiniNotifier {
   void restart() {
     _ready.clear();
     _pruneGhosts();
+    if (playersTooFew) {
+      notifyListeners();
+      return;
+    }
     game.startGame(_rng);
     _broadcast();
   }
+
+  /// After the ghost cleanup the table may be too small for another match.
+  bool get playersTooFew => game.players.length < PerudoRules.minPlayers;
 }

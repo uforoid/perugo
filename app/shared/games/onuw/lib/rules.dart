@@ -43,7 +43,9 @@ voto finisce in parità), vincono i **lupi**.
      guardarle. Chi viene scambiato non sa di esserlo stato.
    - **Ubriaco** — Scambia la propria carta con una carta a caso del centro e
      non guarda: non saprà che ruolo ha.
-   Chi ha agito conferma con *fatto* e si passa al ruolo successivo.
+   Chi ha agito conferma con *fatto* e si passa al ruolo successivo: se
+   qualcuno non conferma, dopo un minuto il passo scade da solo e la notte va
+   avanti.
 3. **Il giorno** — Si discute per **5 minuti** (300 secondi). Il tempo scorre
    sullo schermo di tutti: quando arriva a zero si passa al voto. Se il tavolo
    è pronto prima, ogni giocatore può chiedere il voto subito e si va avanti

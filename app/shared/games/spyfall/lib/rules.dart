@@ -18,7 +18,7 @@ nessuno la scopre entro il tempo vince lei.
    facendo adesso?", "ti piace questo posto?", "quanto costa?". Le risposte
    devono essere brevi e vaghe: chi parla troppo fa capire il luogo alla spia.
 3. **L'accusa** — In qualsiasi momento, durante il turno, **chiunque** può
-   premere **Accusa**. Il tempo si ferma e si apre la votazione.
+   premere **Accusa**. Si apre la votazione e il tempo continua a correre.
 4. **Il voto** — Ogni giocatore vota **una volta sola**: un altro giocatore
    oppure **nessuno**. Quando tutti hanno votato, il più votato viene accusato:
    - è davvero la spia → **vincono i giocatori**;
@@ -33,8 +33,8 @@ nessuno la scopre entro il tempo vince lei.
 
 - Il voto vale anche per sé stessi: si può votare chiunque, anche il proprio
   nome.
-- La votazione si apre **una sola volta**: quando compare la riga dei voti il
-  tempo è fermo e non riparte più.
+- La votazione si apre **una sola volta** e il conto alla rovescia non si
+  ferma: se scade mentre si vota, vince comunque la spia.
 - La spia vede l'elenco di **tutti** i luoghi possibili: è l'unico modo che ha
   di provare a indovinare. Non vede nessun indizio su quale sia quello giusto.
 - I voti sono segreti: ognuno vede solo il proprio, il resto del tavolo vede
