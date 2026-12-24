@@ -134,6 +134,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  game_dixit:
+    dependency: "direct main"
+    description:
+      path: "../games/dixit"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_hanabi:
     dependency: "direct main"
     description:

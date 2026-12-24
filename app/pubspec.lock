@@ -106,6 +106,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  game_dixit:
+    dependency: transitive
+    description:
+      path: "shared/games/dixit"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_hanabi:
     dependency: transitive
     description:

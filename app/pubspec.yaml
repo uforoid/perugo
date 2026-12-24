@@ -1,7 +1,7 @@
 name: perudo_lan
 description: Perudo (Liar's Dice) multiplayer over the local network.
 publish_to: 'none'
-version: 1.3.0+5
+version: 1.4.0+6
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -33,3 +33,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/games/
+    - assets/dixit/

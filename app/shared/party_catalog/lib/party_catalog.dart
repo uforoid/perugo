@@ -7,6 +7,9 @@ import 'package:game_codenames/rules.dart' as codenames_rules;
 import 'package:game_coup/coup.dart';
 import 'package:game_coup/tutorial.dart' as coup_tut;
 import 'package:game_coup/rules.dart' as coup_rules;
+import 'package:game_dixit/dixit.dart';
+import 'package:game_dixit/rules.dart' as dixit_rules;
+import 'package:game_dixit/tutorial.dart' as dixit_tut;
 import 'package:game_hanabi/hanabi.dart';
 import 'package:game_hanabi/tutorial.dart' as hanabi_tut;
 import 'package:game_hanabi/rules.dart' as hanabi_rules;
@@ -154,6 +157,18 @@ final Map<String, GameInfo> partyCatalog = {
     rules: codenames_rules.codenamesRules,
     tutorial: codenames_tut.codenamesTutorial,
     create: (rng) => CodenamesGame(seats: [], rng: rng),
+  ),
+  'dixit': GameInfo(
+    id: 'dixit',
+    title: 'Dixit',
+    tagline: 'Una frase e tante carte: indovina quella del narratore.',
+    minPlayers: 3,
+    maxPlayers: 6,
+    accent: 0xFF3F51B5,
+    artAsset: 'assets/games/dixit.png',
+    rules: dixit_rules.dixitRules,
+    tutorial: dixit_tut.dixitTutorial,
+    create: (rng) => DixitGame(seats: [], rng: rng),
   ),
 };
 

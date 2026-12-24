@@ -23,6 +23,8 @@ dependencies:
     path: ../games/onuw
   game_spyfall:
     path: ../games/spyfall
+  game_dixit:
+    path: ../games/dixit
   game_hanabi:
     path: ../games/hanabi
   game_loveletter:

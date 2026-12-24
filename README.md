@@ -58,6 +58,7 @@ online con codice stanza.
 | Secret Hitler | 5–10 | due fazioni, cinque leggi liberali |
 | Wavelength | 3–8 | indizi su una scala, squadra cooperativa |
 | Codenames | 4–8 | due squadre, un capitano che dà l'indizio |
+| Dixit | 3–6 | un indizio, tante illustrazioni, il narratore da indovinare |
 
 Tutti giocabili in hotspot **e** online, ognuno con tutorial illustrato in app
 (copertina, riquadro "com'è fatto il tavolo", passi numerati con emoji,

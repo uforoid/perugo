@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'avalon_view.dart';
 import 'codenames_view.dart';
 import 'coup_view.dart';
+import 'dixit_view.dart';
 import 'game_ctx.dart';
 import 'hanabi_view.dart';
 import 'loveletter_view.dart';
@@ -29,6 +30,7 @@ final Map<String, GameViewBuilder> gameViews = {
   'secret_hitler': (ctx) => SecretHitlerView(c: ctx),
   'wavelength': (ctx) => WavelengthView(c: ctx),
   'codenames': (ctx) => CodenamesView(c: ctx),
+  'dixit': (ctx) => DixitView(c: ctx),
 };
 
 Widget buildGameView(GameCtx ctx) {

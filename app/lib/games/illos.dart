@@ -16,6 +16,7 @@ Widget gameIllo(String gameId, Color accent, {double height = 132}) {
     'secret_hitler' => _TracksMock(accent: accent),
     'wavelength' => _DialMock(accent: accent),
     'codenames' => _GridMock(accent: accent),
+    'dixit' => _DixitMock(accent: accent),
     _ => const SizedBox.shrink(),
   };
   return SizedBox(height: height, child: Center(child: child));
@@ -553,6 +554,55 @@ class _GridMock extends StatelessWidget {
         const SizedBox(height: 8),
         const Text('solo i capitani vedono i colori',
             style: TextStyle(fontSize: 12, color: Colors.white60)),
+      ],
+    );
+  }
+}
+
+/// Dixit: a fan of strange cards and the storyteller's clue.
+class _DixitMock extends StatelessWidget {
+  const _DixitMock({required this.accent});
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(int i, double angle) => Transform.rotate(
+          angle: angle,
+          child: Container(
+            width: 56,
+            height: 78,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: _tile(accent, radius: 10, glow: i == 1),
+            alignment: Alignment.center,
+            child: Text(
+              const ['🌙', '🐋', '🔑', '🎠', '🚪'][i],
+              style: const TextStyle(fontSize: 22),
+            ),
+          ),
+        );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: _tile(accent, radius: 20),
+          child: const Text('«il pesce che sogna»',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            card(0, -0.18),
+            card(1, -0.08),
+            card(2, 0.0),
+            card(3, 0.08),
+            card(4, 0.18),
+          ],
+        ),
+        const SizedBox(height: 8),
+        const Text('una frase, tante carte: quale ha ispirato il narratore?',
+            style: TextStyle(fontSize: 11, color: Colors.white60)),
       ],
     );
   }
