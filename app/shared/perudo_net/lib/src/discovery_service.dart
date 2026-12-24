@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:perudo_protocol/perudo_protocol.dart';
 
@@ -29,8 +28,7 @@ class FoundHost {
 /// Client-side LAN discovery: broadcasts a probe on UDP 47820 and collects the
 /// answers from any Perudo host on the hotspot.
 class DiscoveryService with MiniNotifier {
-  RawDatagramSocket? _sock;
-  StreamSubscription<RawSocketEvent>? _sub;
+  UdpChannel? _channel;
   Timer? _retry;
   int _targetPort = kDiscoveryPort;
   final Map<String, FoundHost> _found = {};
@@ -39,66 +37,60 @@ class DiscoveryService with MiniNotifier {
   /// How long a host stays in the list without answering a probe.
   Duration ttl = const Duration(seconds: 6);
 
+  /// Set to false to probe the loopback address only (used by tests on machines
+  /// where a broadcast cannot be routed, and as a fallback if broadcasting dies).
+  bool broadcastProbe = true;
+
   List<FoundHost> get hosts => _found.values.toList(growable: false);
 
-  bool get isRunning => _sock != null;
+  bool get isRunning => _channel?.isOpen ?? false;
 
   Future<void> start({
     int port = kDiscoveryPort,
     Duration retry = const Duration(seconds: 2),
   }) async {
-    if (_sock != null) return;
+    if (_channel != null) return;
     _targetPort = port;
-    try {
-      // Bind an ephemeral port: the host answers unicast to whoever probed, so
-      // no port is shared with the host and several clients can discover at once.
-      final sock = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
-      sock.broadcastEnabled = true;
-      _sock = sock;
-      _sub = sock.listen((event) {
-        if (event != RawSocketEvent.read) return;
-        Datagram? d;
-        while ((d = sock.receive()) != null) {
-          final msg = utf8.decode(d!.data, allowMalformed: true);
-          final ann = Announcement.parse(msg);
-          if (ann == null) continue;
-          final ip = d.address.address;
-          final found = FoundHost(
-            host: ip,
-            port: ann.port,
-            gameName: ann.gameName,
-            players: ann.players,
-          );
-          _found[found.key] = found;
-          _seen[found.key] = DateTime.now();
-          notifyListeners();
-        }
-      }, onError: (_) {
-        // BSD/macOS reports a failed broadcast asynchronously on the socket.
-      });
-      await probe();
-      _retry = Timer.periodic(retry, (_) {
-        probe();
-        _prune();
-      });
-    } on SocketException {
-      // Port busy — discovery stays unavailable, manual IP entry still works.
-    }
+    // Bind an ephemeral port: the host answers unicast to whoever probed, so no
+    // port is shared with the host and several clients can discover at once.
+    final channel = UdpChannel(
+      port: 0,
+      reuseAddress: false,
+      onPacket: (d) {
+        final msg = utf8.decode(d.data, allowMalformed: true);
+        final ann = Announcement.parse(msg);
+        if (ann == null) return;
+        final found = FoundHost(
+          host: d.address.address,
+          port: ann.port,
+          gameName: ann.gameName,
+          players: ann.players,
+        );
+        _found[found.key] = found;
+        _seen[found.key] = DateTime.now();
+        notifyListeners();
+      },
+    );
+    _channel = channel;
+    await channel.open();
+    await probe();
+    _retry = Timer.periodic(retry, (_) {
+      probe();
+      _prune();
+    });
   }
 
   Future<void> probe() async {
-    final sock = _sock;
-    if (sock == null) return;
+    final channel = _channel;
+    if (channel == null) return;
     final data = utf8.encode('$kMagic-DISCOVER');
+    // Direct probe to loopback first: it works even where broadcasts cannot be
+    // routed, and keeps same-device/testing runs alive.
+    channel.send(data, '127.0.0.1', _targetPort);
+    if (!broadcastProbe || !channel.broadcastUsable) return;
     for (final t in await broadcastTargets()) {
-      try {
-        sock.send(data, InternetAddress(t), _targetPort);
-      } catch (_) {}
+      channel.send(data, t, _targetPort);
     }
-    // Direct probe to loopback so tests and same-device runs work.
-    try {
-      sock.send(data, InternetAddress.loopbackIPv4, _targetPort);
-    } catch (_) {}
   }
 
   void clear() {
@@ -125,10 +117,8 @@ class DiscoveryService with MiniNotifier {
   Future<void> stop() async {
     _retry?.cancel();
     _retry = null;
-    await _sub?.cancel();
-    _sub = null;
-    _sock?.close();
-    _sock = null;
+    await _channel?.close();
+    _channel = null;
   }
 
   Future<void> dispose() async {

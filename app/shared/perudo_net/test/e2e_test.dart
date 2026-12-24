@@ -94,6 +94,9 @@ void main() {
       expect(host.isRunning, isTrue);
 
       final disc = DiscoveryService();
+      // Loopback-only probing: broadcasting is exercised by the dedicated test
+      // below, and on a machine with no route it can take the socket down.
+      disc.broadcastProbe = false;
       await disc.start(port: dPort, retry: const Duration(milliseconds: 300));
       await Future<void>.delayed(const Duration(seconds: 2));
 
@@ -119,7 +122,11 @@ void main() {
 
       final disc = DiscoveryService();
       await disc.start(port: dPort, retry: const Duration(milliseconds: 300));
-      await Future<void>.delayed(const Duration(seconds: 2));
+      // Give the channel time to notice a dead broadcast and re-bind itself.
+      final sw = Stopwatch()..start();
+      while (disc.hosts.isEmpty && sw.elapsed < const Duration(seconds: 5)) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
       expect(disc.hosts, isNotEmpty,
           reason:
               'the probe/reply discovery must survive unroutable broadcasts');
@@ -136,6 +143,7 @@ void main() {
       await host.start(hostName: 'HostUgo');
 
       final disc = DiscoveryService();
+      disc.broadcastProbe = false;
       await disc.start(port: dPort, retry: const Duration(milliseconds: 300));
       await Future<void>.delayed(const Duration(seconds: 2));
       expect(disc.hosts, isNotEmpty);

@@ -28,8 +28,7 @@ class HostService with MiniNotifier {
   final Random _rng;
 
   HttpServer? _http;
-  RawDatagramSocket? _udp;
-  StreamSubscription<RawSocketEvent>? _udpSub;
+  UdpChannel? _udp;
   Timer? _announceTimer;
 
   final Map<String, WebSocket> _sockets = {};
@@ -83,32 +82,18 @@ class HostService with MiniNotifier {
   }
 
   Future<void> _startUdp() async {
-    try {
-      _udp = await RawDatagramSocket.bind(
-          InternetAddress.anyIPv4, discoveryPort,
-          reuseAddress: true);
-      _udp!.broadcastEnabled = true;
-      _udpSub = _udp!.listen((event) {
-        if (event != RawSocketEvent.read) return;
-        try {
-          Datagram? d;
-          while ((d = _udp!.receive()) != null) {
-            final msg = utf8.decode(d!.data, allowMalformed: true);
-            if (msg.startsWith('$kMagic-DISCOVER')) {
-              _replyTo(d.address, d.port);
-            }
-          }
-        } catch (_) {
-          // A malformed packet must never take the room down.
+    final channel = UdpChannel(
+      port: discoveryPort,
+      onPacket: (d) {
+        final msg = utf8.decode(d.data, allowMalformed: true);
+        if (msg.startsWith('$kMagic-DISCOVER')) {
+          _replyTo(d.address.address, d.port);
         }
-      }, onError: (_) {
-        // On BSD/macOS a failed broadcast is reported asynchronously on the
-        // socket instead of being thrown: swallow it, discovery is best-effort.
-      });
-      await _announce();
-    } catch (_) {
-      // Discovery is best-effort: manual IP entry still works.
-    }
+      },
+    );
+    _udp = channel;
+    await channel.open();
+    await _announce();
   }
 
   List<int> _payload() => utf8.encode(announcePayload(
@@ -118,43 +103,27 @@ class HostService with MiniNotifier {
         players: game.players.length,
       ));
 
-  void _replyTo(InternetAddress addr, int port) {
-    final sock = _udp;
-    if (sock == null) return;
-    _safeSend(sock, _payload(), addr.address, port);
+  void _replyTo(String address, int port) {
+    _udp?.send(_payload(), address, port);
   }
 
+  /// Advertises the room on the local subnet. Skipped as soon as a broadcast
+  /// proved unusable (no route) — discovery still works via probe/reply.
   Future<void> _announce() async {
-    final sock = _udp;
-    if (sock == null || !announceEnabled) return;
+    final channel = _udp;
+    if (channel == null || !announceEnabled || !channel.broadcastUsable) return;
     // A room that already started is not joinable: stop advertising it.
     if (game.phase != Phase.lobby) return;
+    final payload = _payload();
     for (final t in await broadcastTargets()) {
-      _safeSend(sock, _payload(), t, discoveryPort);
+      channel.send(payload, t, discoveryPort);
     }
-  }
-
-  /// Sends one datagram and never propagates a failure: on macOS/iOS a
-  /// broadcast with no route raises asynchronously, and losing an
-  /// announcement must not matter (the discovery reply still works).
-  void _safeSend(
-      RawDatagramSocket sock, List<int> data, String addr, int port) {
-    try {
-      sock.send(data, InternetAddress(addr), port);
-    } catch (_) {}
   }
 
   /// Push an announcement right away (on join/leave) so other phones see the
   /// player count without waiting for the periodic tick.
   void _announceNow() {
-    final sock = _udp;
-    if (sock == null || !announceEnabled || game.phase != Phase.lobby) return;
-    final payload = _payload();
-    broadcastTargets().then((targets) {
-      for (final t in targets) {
-        _safeSend(sock, payload, t, discoveryPort);
-      }
-    }, onError: (_) {});
+    _announce().catchError((_) {});
   }
 
   Future<void> stop() async {
@@ -172,9 +141,7 @@ class HostService with MiniNotifier {
       } catch (_) {}
     }
     await Future<void>.delayed(const Duration(milliseconds: 80));
-    await _udpSub?.cancel();
-    _udpSub = null;
-    _udp?.close();
+    await _udp?.close();
     _udp = null;
     for (final s in _sockets.values) {
       try {
