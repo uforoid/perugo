@@ -5,7 +5,7 @@ import '../games/game_ctx.dart';
 import '../games/kit.dart';
 import '../games/registry.dart';
 import '../net/party_session.dart';
-import 'party_lobby_screen.dart' show RulesSheet;
+import 'tutorial_screen.dart';
 
 /// Shows the lobby while the room fills up, then the game itself. Handles both
 /// LAN and online: the session hides the difference.
@@ -94,7 +94,7 @@ class _PartyGameScreenState extends State<PartyGameScreen> {
             icon: const Icon(Icons.menu_book_outlined),
             tooltip: 'Regole',
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => RulesSheet(info: info)),
+              MaterialPageRoute(builder: (_) => TutorialScreen(info: info)),
             ),
           ),
           IconButton(
@@ -186,7 +186,7 @@ class _PartyGameScreenState extends State<PartyGameScreen> {
               tone: PartyButtonTone.ghost,
               accent: accent,
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => RulesSheet(info: s.info)),
+                MaterialPageRoute(builder: (_) => TutorialScreen(info: s.info)),
               ),
             ),
           ],

@@ -8,6 +8,7 @@ import '../games/kit.dart';
 import '../net/party_session.dart';
 import 'home_screen.dart' show askName;
 import 'party_game_screen.dart';
+import 'tutorial_screen.dart';
 
 /// Pre-game screen: pick hotspot (LAN) or online, then create or join a room.
 class PartyLobbyScreen extends StatefulWidget {
@@ -321,35 +322,6 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
   }
 
   void _showRules() => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => RulesSheet(info: info)),
+        MaterialPageRoute(builder: (_) => TutorialScreen(info: info)),
       );
-}
-
-/// Full-screen rules + tutorial for a game.
-class RulesSheet extends StatelessWidget {
-  const RulesSheet({super.key, required this.info});
-
-  final GameInfo info;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = PartyStyle.accent(info);
-    return Scaffold(
-      backgroundColor: const Color(0xFF140C1E),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: Text('Regole · ${info.title}'),
-      ),
-      body: PartyBackground(
-        accent: accent,
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            RulesContent(markdown: info.rules, accent: accent),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
 }

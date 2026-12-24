@@ -5,5 +5,6 @@
 library party_engine;
 
 export 'src/game_info.dart';
+export 'src/game_tutorial.dart';
 export 'src/party_game.dart';
 export 'src/party_seat.dart';

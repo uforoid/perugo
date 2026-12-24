@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:party_catalog/party_catalog.dart';
-import 'package:party_engine/party_engine.dart';
 import 'package:perudo_lan/games/game_ctx.dart';
 import 'package:perudo_lan/games/skull_view.dart';
 import 'package:perudo_lan/screens/party_home_screen.dart';
-import 'package:perudo_lan/screens/party_lobby_screen.dart';
+import 'package:perudo_lan/screens/tutorial_screen.dart';
 
 GameCtx _ctx({
   String phaseName = 'placing',
   String? turn = 'a',
-  List<String> log = const [],
   void Function(String)? onIntent,
 }) {
   return GameCtx(
@@ -110,12 +108,23 @@ void main() {
       expect(partyGames.length, greaterThanOrEqualTo(1));
     });
 
-    testWidgets('the rules sheet renders the tutorial', (tester) async {
+    testWidgets('the tutorial is visual: steps, tips, board mock, full rules',
+        (tester) async {
       final info = partyCatalog['skull']!;
-      await tester.pumpWidget(MaterialApp(home: RulesSheet(info: info)));
-      await tester.pump(const Duration(milliseconds: 100));
+      tester.view.physicalSize = const Size(900, 2200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: TutorialScreen(info: info)));
+      // let the staggered step cards finish their entrance animations
+      await tester.pump(const Duration(seconds: 2));
       expect(find.textContaining('Skull & Roses'), findsWidgets);
-      expect(find.textContaining('Come si gioca'), findsWidgets);
+      // the section header and the AppBar title share the same wording
+      expect(find.text('Come si gioca'), findsNWidgets(2));
+      expect(find.text('Quattro dischi a testa'), findsOneWidget);
+      expect(find.text('Consigli'), findsOneWidget);
+      expect(find.text("Com'è fatto il tavolo"), findsOneWidget);
+      expect(find.text('Lo sapevi?'), findsOneWidget);
+      expect(find.text('Regole complete'), findsOneWidget);
     });
   });
 

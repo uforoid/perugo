@@ -4,8 +4,8 @@ import '../net/session.dart';
 import 'game_screen.dart';
 import 'join_screen.dart';
 import 'online_screen.dart';
-import 'party_home_screen.dart';
-import 'rules_screen.dart';
+import '../games/perudo_entry.dart';
+import 'tutorial_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -14,6 +14,10 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        title: const Text('PerUgo · Perudo'),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -76,23 +80,11 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 20),
                 TextButton.icon(
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const RulesScreen()),
+                    MaterialPageRoute(
+                        builder: (_) => TutorialScreen(info: perudoInfo)),
                   ),
                   icon: const Icon(Icons.menu_book_outlined),
-                  label: const Text('Regole di PerUgo'),
-                ),
-                const SizedBox(height: 14),
-                const Divider(),
-                const SizedBox(height: 10),
-                FilledButton.tonalIcon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const PartyHomeScreen()),
-                  ),
-                  icon: const Icon(Icons.extension),
-                  label: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('Sala giochi · altri 10 giochi'),
-                  ),
+                  label: const Text('Come si gioca a PerUdo'),
                 ),
               ],
             ),

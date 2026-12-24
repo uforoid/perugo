@@ -7,7 +7,8 @@ import 'package:perudo_lan/net/session.dart';
 import 'package:perudo_lan/screens/game_screen.dart';
 import 'package:perudo_lan/screens/home_screen.dart';
 import 'package:perudo_lan/screens/online_screen.dart';
-import 'package:perudo_lan/screens/rules_screen.dart';
+import 'package:perudo_lan/games/perudo_entry.dart';
+import 'package:perudo_lan/screens/tutorial_screen.dart';
 
 /// In-memory session so the UI can be tested without sockets.
 class FakeSession extends Session {
@@ -118,7 +119,7 @@ void main() {
     expect(find.text('Crea una partita (host)'), findsOneWidget);
     expect(find.text('Cerca partite sulla rete'), findsOneWidget);
     expect(find.text('Gioca online'), findsOneWidget);
-    expect(find.text('Regole di PerUgo'), findsOneWidget);
+    expect(find.text('Come si gioca a PerUdo'), findsOneWidget);
   });
 
   testWidgets('online screen asks for a code and validates its length',
@@ -164,14 +165,22 @@ void main() {
     expect(find.textContaining('In attesa che'), findsOneWidget);
   });
 
-  testWidgets('rules screen lists the key rules', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: RulesScreen()));
+  testWidgets('the PerUdo tutorial shows steps and the full rules on demand',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: TutorialScreen(info: perudoInfo)));
+    await tester.pump(const Duration(seconds: 1));
+    // the visual part: one sentence, numbered steps, tips
+    expect(find.textContaining('Cinque dadi a testa'), findsWidgets);
+    expect(find.text('Consigli'), findsOneWidget);
+    // the long text is folded away behind "Regole complete"
+    expect(find.text('Regole complete'), findsOneWidget);
+    expect(find.text('Obiettivo'), findsNothing);
+    await tester.tap(find.text('Regole complete'));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Obiettivo'), findsOneWidget);
-    expect(find.text('Paco (il jolly)'), findsOneWidget);
-    await tester.dragUntilVisible(find.text('Calza (variante esperta)'),
-        find.byType(ListView), const Offset(0, -200));
-    expect(find.text('Palifico (ultimo dado)'), findsOneWidget);
-    expect(find.text('Calza (variante esperta)'), findsOneWidget);
   });
 
   testWidgets('game screen shows my dice, the bid and my turn', (tester) async {

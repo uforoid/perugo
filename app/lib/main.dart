@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/party_home_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,10 +19,10 @@ class PerudoApp extends StatelessWidget {
       scaffoldBackgroundColor: const Color(0xFF12101A),
     );
     return MaterialApp(
-      title: 'PerUgo',
+      title: 'PerUgo · giochi da tavolo',
       debugShowCheckedModeBanner: false,
       theme: dark,
-      home: const HomeScreen(),
+      home: const PartyHomeScreen(),
     );
   }
 }

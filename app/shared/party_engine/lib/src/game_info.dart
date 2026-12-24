@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'game_tutorial.dart';
 import 'party_game.dart';
 
 /// Creates an empty table for a game. The host fills it with seats.
@@ -17,6 +18,7 @@ class GameInfo {
     required this.artAsset,
     required this.rules,
     required this.create,
+    this.tutorial,
   });
 
   final String id;
@@ -34,8 +36,12 @@ class GameInfo {
   /// Asset path of the stylised illustration, e.g. 'assets/games/skull.png'.
   final String artAsset;
 
-  /// Rules + tutorial as markdown (#, ##, -, 1., **bold**).
+  /// Full rules as markdown (#, ##, -, 1., **bold**). Shown as "regole
+  /// complete", behind the visual tutorial.
   final String rules;
+
+  /// Short illustrated tutorial: what a new player actually reads.
+  final GameTutorial? tutorial;
 
   final PartyGameFactory create;
 }

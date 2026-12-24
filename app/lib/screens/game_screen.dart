@@ -5,7 +5,8 @@ import 'package:perudo_engine/perudo_engine.dart';
 import '../net/session.dart';
 import '../widgets/bid_picker.dart';
 import '../widgets/die_widget.dart';
-import 'rules_screen.dart';
+import '../games/perudo_entry.dart';
+import 'tutorial_screen.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.session});
@@ -84,7 +85,7 @@ class _GameScreenState extends State<GameScreen> {
                   tooltip: 'Regole',
                   icon: const Icon(Icons.menu_book_outlined),
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const RulesScreen()),
+                    MaterialPageRoute(builder: (_) => TutorialScreen(info: perudoInfo)),
                   ),
                 ),
               ],

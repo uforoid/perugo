@@ -38,9 +38,11 @@ docs/ONLINE.md                online mode: protocol, server API, homelab deploym
 dist/                         built artifacts (APK)
 ```
 
-## La Sala giochi (altri giochi)
+## La Sala giochi
 
-Dal menu principale: **Sala giochi**. Ogni gioco ha la sua copertina, le sue
+L'app si apre sul **menù dei giochi** ("Scegli un gioco"): PerUdo per primo, poi
+tutta la collezione. Ogni scheda ha un'immagine, e il pulsante **?** apre il
+tutorial illustrato senza dover entrare in partita. Ogni gioco ha la sua copertina, le sue
 regole/tutorial in app e si gioca in entrambe le modalità — hotspot (LAN) o
 online con codice stanza.
 
@@ -57,9 +59,11 @@ online con codice stanza.
 | Wavelength | 3–8 | indizi su una scala, squadra cooperativa |
 | Codenames | 4–8 | due squadre, un capitano che dà l'indizio |
 
-Tutti giocabili in hotspot **e** online, ognuno con regole/tutorial in app e
-animazioni; il motore di ogni gioco è un pacchetto Dart con la sua suite di
-test (`shared/games/<id>/test/`).
+Tutti giocabili in hotspot **e** online, ognuno con tutorial illustrato in app
+(copertina, riquadro "com'è fatto il tavolo", passi numerati con emoji,
+consigli, "lo sapevi?" e le regole per esteso chiuse in fondo) e animazioni; il
+motore di ogni gioco è un pacchetto Dart con la sua suite di test
+(`shared/games/<id>/test/`).
 
 Come è fatto:
 
