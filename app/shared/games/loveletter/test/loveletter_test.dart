@@ -27,9 +27,10 @@ List<String> _mano(LoveLetterGame g, String id) =>
         .map((e) => '${(e as Map)['carta']}')
         .toList();
 
-/// No hidden card of any player may appear in the public view, nor in another
-/// player's own hand. Cards already on the table (discard pile) are public by
-/// the rules, so they are skipped.
+/// No hidden card of any player may appear in the public view, and every
+/// player's view must carry exactly their own cards. Cards on the table
+/// (discard pile) and the cards announced aloud are public by the rules, so
+/// they are skipped.
 void _expectNoLeak(LoveLetterGame g) {
   final pub = jsonEncode(g.publicView());
   final pubblici = _cartePubbliche(g);
@@ -38,13 +39,27 @@ void _expectNoLeak(LoveLetterGame g) {
       if (pubblici.contains(c)) continue;
       expect(pub.contains('"$c"'), isFalse,
           reason: 'la carta nascosta $c di ${s.id} compare nel publicView');
-      for (final altro in g.seats) {
-        if (altro.id == s.id) continue;
-        expect(_mano(g, altro.id), isNot(contains(c)),
-            reason: 'la carta $c di ${s.id} è visibile a ${altro.id}');
-      }
     }
+    // ogni giocatore vede solo la propria mano, gli scarti e ciò che ha
+    // sbirciato: il numero di carte nella sua vista è esattamente quello.
+    expect(_mano(g, s.id), g.hands[s.id] ?? const <String>[],
+        reason: 'la mano di ${s.id} non corrisponde a quella del server');
+    _expectCardCount(g, s.id);
   }
+}
+
+/// The `"carta"` keys inside a player's full view must be exactly: own hand,
+/// own peek, legal moves, public discard and the announced play.
+void _expectCardCount(LoveLetterGame g, String id) {
+  final view = g.viewFor(id);
+  final me = (view['me'] as Map).cast<String, dynamic>();
+  final atteso = ((me['mano'] as List?)?.length ?? 0) +
+      (me['sbirciata'] == null ? 0 : 1) +
+      ((me['giocate'] as List?)?.length ?? 0) +
+      g.discard.length +
+      (g.action == null ? 0 : 1);
+  expect('"carta"'.allMatches(jsonEncode(view)).length, atteso,
+      reason: 'vista di $id: carte non previste');
 }
 
 /// Card names the table may legitimately know: the discard pile and the
@@ -124,7 +139,6 @@ void main() {
     test('deal() è ripetibile: la rivincita azzera tutto', () {
       final g = _table(2);
       g.deal();
-      g.seat('p0')!.score = 6;
       _giocaRound(g);
       expect(g.sub, 'roundOver');
       g.deal();
@@ -373,25 +387,25 @@ void main() {
       _hands(g, {
         'p0': ['principe', 'guardia'],
         'p1': ['re'],
-        'p2': ['ancella'],
+        'p2': ['contessa'],
       });
-      expect(g.intent('p0', 'gioca', {'carta': 'principe', 'bersaglio': 'p1'}),
+      // p2 non è il prossimo di turno: dopo lo scambio non pesca ancora
+      expect(g.intent('p0', 'gioca', {'carta': 'principe', 'bersaglio': 'p2'}),
           isNull);
-      expect(g.seat('p1')!.out, isFalse);
-      expect(g.hands['p1'], hasLength(1));
-      expect(g.hands['p1']!.first, isNot('re'));
-      expect(g.discard.any((d) => d['carta'] == 're' && d['motivo'] == 'principe'),
+      expect(g.seat('p2')!.out, isFalse);
+      expect(g.hands['p2'], hasLength(1));
+      expect(g.hands['p2']!.first, isNot('contessa'));
+      expect(
+          g.discard
+              .any((d) => d['carta'] == 'contessa' && d['motivo'] == 'principe'),
           isTrue);
-      // ora il Principe su se stesso: scarta la sua Guardia e ne pesca una
-      _hands(g, {
-        'p1': ['principe', 'barone'],
-        'p2': ['ancella'],
-      });
-      g.turn = 'p1';
+      expect(g.turn, 'p1');
+      // ora il Principe su se stesso: scarta il Re e ne pesca un altro
+      _hands(g, {'p1': ['principe', 're']});
       expect(g.intent('p1', 'gioca', {'carta': 'principe', 'bersaglio': 'p1'}),
           isNull);
       expect(g.hands['p1'], hasLength(1));
-      expect(g.hands['p1']!.first, isNot('barone'));
+      expect(g.hands['p1']!.first, isNot('re'));
     });
 
     test('il Principe che fa scartare la Principessa elimina il bersaglio', () {

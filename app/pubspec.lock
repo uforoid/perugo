@@ -85,6 +85,27 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  game_coup:
+    dependency: transitive
+    description:
+      path: "shared/games/coup"
+      relative: true
+    source: path
+    version: "1.0.0"
+  game_hanabi:
+    dependency: transitive
+    description:
+      path: "shared/games/hanabi"
+      relative: true
+    source: path
+    version: "1.0.0"
+  game_loveletter:
+    dependency: transitive
+    description:
+      path: "shared/games/loveletter"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_skull:
     dependency: transitive
     description:

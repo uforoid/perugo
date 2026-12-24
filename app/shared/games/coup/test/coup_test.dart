@@ -291,17 +291,22 @@ void main() {
           isNull);
       expect(g.intent('p1', 'passa'), isNull);
       expect(g.intent('p2', 'passa'), isNull);
-      // nessun blocco: la finestra si chiude e il furto va a segno
+      // finestra di blocco: nessuno blocca
+      expect(g.sub, 'blocco');
+      expect(g.intent('p1', 'passa'), isNull);
+      expect(g.intent('p2', 'passa'), isNull);
       expect(g.monete['p1'], 0);
       expect(g.monete['p0'], 3);
+      // p1 e p2 passano il turno, poi p0 ruba di nuovo
+      expect(g.intent('p1', 'azione', {'tipo': 'reddito'}), isNull);
+      expect(g.intent('p2', 'azione', {'tipo': 'reddito'}), isNull);
       // con 5 monete ne prende 2
       _monete(g, 'p1', 5);
       _mano(g, 'p1', ['contessa', 'duca']);
-      g.turn = 'p0';
-      g.waiting = 'p0';
-      g.sub = 'turn';
       expect(g.intent('p0', 'azione', {'tipo': 'ruba', 'bersaglio': 'p1'}),
           isNull);
+      expect(g.intent('p1', 'passa'), isNull);
+      expect(g.intent('p2', 'passa'), isNull);
       expect(g.intent('p1', 'passa'), isNull);
       expect(g.intent('p2', 'passa'), isNull);
       expect(g.monete['p1'], 3);
@@ -426,7 +431,7 @@ void main() {
         'resta di chi ha agito solo finché l\'azione è in corso', () {
       final g = _tavolo(3);
       g.deal();
-      _mano(g, 'p0', ['contessa', 'capitano']);
+      _mano(g, 'p0', ['contessa', 'killer']);
       _mano(g, 'p1', ['killer', 'killer']);
       g.intent('p0', 'azione', {'tipo': 'ruba', 'bersaglio': 'p1'});
       expect(g.intent('p1', 'sfida'), isNull);

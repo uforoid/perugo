@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'coup_view.dart';
 import 'game_ctx.dart';
+import 'hanabi_view.dart';
+import 'loveletter_view.dart';
 import 'skull_view.dart';
 
 /// Maps a game id to the widget that draws it.
@@ -11,6 +14,9 @@ typedef GameViewBuilder = Widget Function(GameCtx ctx);
 
 final Map<String, GameViewBuilder> gameViews = {
   'skull': (ctx) => SkullView(c: ctx),
+  'coup': (ctx) => CoupView(c: ctx),
+  'loveletter': (ctx) => LoveLetterView(c: ctx),
+  'hanabi': (ctx) => HanabiView(c: ctx),
 };
 
 Widget buildGameView(GameCtx ctx) {

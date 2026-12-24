@@ -9,6 +9,12 @@ environment:
 dependencies:
   party_engine:
     path: ../party_engine
+  game_coup:
+    path: ../games/coup
+  game_hanabi:
+    path: ../games/hanabi
+  game_loveletter:
+    path: ../games/loveletter
   game_skull:
     path: ../games/skull
   party_net:

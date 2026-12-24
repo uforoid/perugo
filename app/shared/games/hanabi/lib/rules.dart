@@ -19,8 +19,8 @@ carte **1, 1, 1, 2, 2, 3, 3, 4, 4, 5**: 50 carte in tutto.
      colore (il primo rosso deve essere l'1 rosso, poi il 2 rosso, e così via).
      Se è giusta va sulla pila, se è sbagliata va negli scarti e prendi un
      **segnalino errore**.
-   - **Scartare** una carta: finisce negli scarti e tu **recuperi un segnalino
-     indizio** (fino a 8).
+   - **Scartare** una carta: finisce negli scarti e tu recuperi un segnalino
+     indizio (fino a 8).
    - **Dare un indizio** a un compagno: costa **un segnalino indizio** e
      indica un colore *oppure* un numero. Le carte di quel compagno che
      corrispondono vengono **segnate** con un segnalino, e il segnalino resta
@@ -28,9 +28,9 @@ carte **1, 1, 1, 2, 2, 3, 3, 4, 4, 5**: 50 carte in tutto.
 3. **Pesca** — dopo aver giocato o scartato, peschi una carta (se il mazzo non
    è finito). Dopo un indizio non si pesca.
 4. **Fine partita** — il mazzo non si rimescola mai. Quando finisce, chi ha
-   pescato l'ultima carta conclude il turno e **tutti gli altri giocano un
-   ultimo turno**, poi la partita finisce. Finisce anche subito al **terzo
-   errore**.
+   pescato l'ultima carta conclude il turno e tutti gli altri giocano un
+   ultimo turno, poi la partita finisce. Anche il **terzo errore** ferma
+   tutto.
 5. **Punteggio** — è la somma delle carte posate in ordine, da 0 a **25**.
    Tutti i 5 colori completi (1–5) sono il 25, la partita perfetta.
 

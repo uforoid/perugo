@@ -31,7 +31,6 @@ Future<void> main(List<String> args) async {
   }
   stdout.writeln('JOINED as ${client.myId} '
       '(${client.seats.map((s) => s['name']).join(", ")})');
-  stdout.flush();
 
   var lastLog = '';
   var lastAction = DateTime.now();
@@ -50,7 +49,6 @@ Future<void> main(List<String> args) async {
     if (line != lastLog) {
       lastLog = line;
       stdout.writeln(line);
-      stdout.flush();
     }
     if (client.reconnecting) return;
     // Una mossa ogni 400 ms al massimo: il registro resta leggibile.
@@ -77,7 +75,6 @@ Future<void> main(List<String> args) async {
     void agisci(String nome, [Map<String, dynamic>? a]) {
       client.intent(nome, a);
       stdout.writeln('ACTION $nome ${a ?? ''}');
-      stdout.flush();
       lastAction = DateTime.now();
     }
 
@@ -139,7 +136,6 @@ Future<void> main(List<String> args) async {
 
     if (phase == 'over') {
       stdout.writeln('RESULT ${pub['result']}');
-      stdout.flush();
     }
   });
 }
