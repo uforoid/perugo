@@ -92,6 +92,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  game_codenames:
+    dependency: transitive
+    description:
+      path: "shared/games/codenames"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_coup:
     dependency: transitive
     description:
@@ -120,6 +127,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  game_secret_hitler:
+    dependency: transitive
+    description:
+      path: "shared/games/secret_hitler"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_skull:
     dependency: transitive
     description:
@@ -131,6 +145,13 @@ packages:
     dependency: transitive
     description:
       path: "shared/games/spyfall"
+      relative: true
+    source: path
+    version: "1.0.0"
+  game_wavelength:
+    dependency: transitive
+    description:
+      path: "shared/games/wavelength"
       relative: true
     source: path
     version: "1.0.0"

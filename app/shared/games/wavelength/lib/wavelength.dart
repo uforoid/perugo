@@ -192,7 +192,8 @@ class WavelengthGame extends PartyGame {
     bersaglio =
         minBersaglio + rng.nextInt(maxBersaglio - minBersaglio + 1);
     if (_deck.isEmpty) {
-      _deck.addAll(List<int>.generate(wavelengthCards.length, (i) => i))
+      _deck
+        ..addAll(List<int>.generate(wavelengthCards.length, (i) => i))
         ..shuffle(rng);
     }
     carta = wavelengthCards[_deck.removeLast()];

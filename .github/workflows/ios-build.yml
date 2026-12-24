@@ -37,6 +37,20 @@ jobs:
           dart pub get
           dart test
 
+      - name: Party transport tests (LAN host + room server)
+        working-directory: app/shared/party_net
+        run: |
+          dart pub get
+          dart test
+
+      - name: Party game rules tests (all games in the catalogue)
+        run: |
+          for g in app/shared/games/*/; do
+            echo "=== $g"
+            (cd "$g" && dart pub get && dart test)
+          done
+          cd app/shared/party_engine && dart pub get && dart test
+
       - name: App tests (widgets + platform config)
         working-directory: app
         run: flutter test

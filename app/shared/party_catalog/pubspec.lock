@@ -120,6 +120,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  game_codenames:
+    dependency: "direct main"
+    description:
+      path: "../games/codenames"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_coup:
     dependency: "direct main"
     description:
@@ -148,6 +155,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  game_secret_hitler:
+    dependency: "direct main"
+    description:
+      path: "../games/secret_hitler"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_skull:
     dependency: "direct main"
     description:
@@ -159,6 +173,13 @@ packages:
     dependency: "direct main"
     description:
       path: "../games/spyfall"
+      relative: true
+    source: path
+    version: "1.0.0"
+  game_wavelength:
+    dependency: "direct main"
+    description:
+      path: "../games/wavelength"
       relative: true
     source: path
     version: "1.0.0"

@@ -44,13 +44,22 @@ Dal menu principale: **Sala giochi**. Ogni gioco ha la sua copertina, le sue
 regole/tutorial in app e si gioca in entrambe le modalità — hotspot (LAN) o
 online con codice stanza.
 
-| Gioco | Giocatori | Stato |
+| Gioco | Giocatori | Note |
 |---|---|---|
-| Skull & Roses | 3–6 | ✅ pronto |
-| Coup | 2–6 | ✅ pronto |
-| Love Letter | 2–4 | ✅ pronto |
-| Hanabi | 2–5 | ✅ pronto |
-| Spyfall, One Night Ultimate Werewolf, Avalon, Secret Hitler, Wavelength, Codenames | — | in arrivo |
+| Skull & Roses | 3–6 | bluff e offerte sui sottobicchieri |
+| Coup | 2–6 | sfide, blocchi, influenze da perdere |
+| Love Letter | 2–4 | sedici carte, la lettera alla principessa |
+| Hanabi | 2–5 | cooperativo, vedi le carte altrui |
+| Spyfall | 4–8 | luoghi, timer, la spia da trovare |
+| One Night Ultimate Werewolf | 3–10 | una notte, un voto |
+| Avalon | 5–10 | missioni, voti, Merlino e l'Assassino |
+| Secret Hitler | 5–10 | due fazioni, cinque leggi liberali |
+| Wavelength | 3–8 | indizi su una scala, squadra cooperativa |
+| Codenames | 4–8 | due squadre, un capitano che dà l'indizio |
+
+Tutti giocabili in hotspot **e** online, ognuno con regole/tutorial in app e
+animazioni; il motore di ogni gioco è un pacchetto Dart con la sua suite di
+test (`shared/games/<id>/test/`).
 
 Come è fatto:
 

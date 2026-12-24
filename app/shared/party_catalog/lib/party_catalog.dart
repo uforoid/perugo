@@ -1,5 +1,7 @@
 import 'package:game_avalon/avalon.dart';
 import 'package:game_avalon/rules.dart' as avalon_rules;
+import 'package:game_codenames/codenames.dart';
+import 'package:game_codenames/rules.dart' as codenames_rules;
 import 'package:game_coup/coup.dart';
 import 'package:game_coup/rules.dart' as coup_rules;
 import 'package:game_hanabi/hanabi.dart';
@@ -10,8 +12,12 @@ import 'package:game_onuw/onuw.dart';
 import 'package:game_onuw/rules.dart' as onuw_rules;
 import 'package:game_skull/rules.dart';
 import 'package:game_skull/skull.dart';
+import 'package:game_secret_hitler/rules.dart' as secret_hitler_rules;
+import 'package:game_secret_hitler/secret_hitler.dart';
 import 'package:game_spyfall/rules.dart' as spyfall_rules;
 import 'package:game_spyfall/spyfall.dart';
+import 'package:game_wavelength/rules.dart' as wavelength_rules;
+import 'package:game_wavelength/wavelength.dart';
 import 'package:party_engine/party_engine.dart';
 
 /// Every game the app and the room server can run, keyed by game id.
@@ -95,6 +101,39 @@ final Map<String, GameInfo> partyCatalog = {
     artAsset: 'assets/games/avalon.png',
     rules: avalon_rules.avalonRules,
     create: (rng) => AvalonGame(seats: [], rng: rng),
+  ),
+  'secret_hitler': GameInfo(
+    id: 'secret_hitler',
+    title: 'Secret Hitler',
+    tagline: 'Due fazioni, cinque leggi liberali, un cancelliere da non eleggere.',
+    minPlayers: 5,
+    maxPlayers: 10,
+    accent: 0xFF37474F,
+    artAsset: 'assets/games/secret_hitler.png',
+    rules: secret_hitler_rules.secretHitlerRules,
+    create: (rng) => SecretHitlerGame(seats: [], rng: rng),
+  ),
+  'wavelength': GameInfo(
+    id: 'wavelength',
+    title: 'Wavelength',
+    tagline: 'Un indizio, una manopola, una squadra che deve leggerti nel pensiero.',
+    minPlayers: 3,
+    maxPlayers: 8,
+    accent: 0xFF7B1FA2,
+    artAsset: 'assets/games/wavelength.png',
+    rules: wavelength_rules.wavelengthRules,
+    create: (rng) => WavelengthGame(seats: [], rng: rng),
+  ),
+  'codenames': GameInfo(
+    id: 'codenames',
+    title: 'Codenames',
+    tagline: 'Una parola, un numero: la tua squadra deve capire quali.',
+    minPlayers: 4,
+    maxPlayers: 8,
+    accent: 0xFF1565C0,
+    artAsset: 'assets/games/codenames.png',
+    rules: codenames_rules.codenamesRules,
+    create: (rng) => CodenamesGame(seats: [], rng: rng),
   ),
 };
 

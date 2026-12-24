@@ -11,8 +11,14 @@ dependencies:
     path: ../party_engine
   game_avalon:
     path: ../games/avalon
+  game_codenames:
+    path: ../games/codenames
   game_coup:
     path: ../games/coup
+  game_secret_hitler:
+    path: ../games/secret_hitler
+  game_wavelength:
+    path: ../games/wavelength
   game_onuw:
     path: ../games/onuw
   game_spyfall:

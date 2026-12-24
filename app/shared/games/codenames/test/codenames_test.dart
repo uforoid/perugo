@@ -104,8 +104,9 @@ void main() {
       g.deal();
       final prime = g.parole.toList();
       g.intent('p0', 'indizio', {'parola': 'prova', 'numero': 2});
-      g.intent('p1', 'scegli', {'indice': 0});
-      expect(g.sub, isNot('turno'));
+      g.intent('p1', 'scegli', {'indice': _carta(g, codenamesBlu)});
+      expect(g.sub, 'indovinare');
+      expect(g.publicView()['rimaste'][codenamesBlu], 8);
       g.deal();
       expect(g.phase, PartyPhase.playing);
       expect(g.sub, 'turno');
@@ -343,7 +344,8 @@ void main() {
       final g = _tavolo(6);
       g.deal();
       _passaAiRossi(g);
-      expect(g.intent('p2', 'indizio', {'parola': 'frutta', 'numero': 7}),
+      // Con 6 giocatori i rossi sono p3 (capitano), p4 e p5.
+      expect(g.intent('p3', 'indizio', {'parola': 'frutta', 'numero': 7}),
           isNull);
       expect(g.tentativiRimasti, 8);
       var guard = 0;
@@ -367,10 +369,10 @@ void main() {
       }
       expect(g.rimasteDi(codenamesBlu), 1);
       _passaAiRossi(g);
-      expect(g.intent('p2', 'indizio', {'parola': 'rosso', 'numero': 3}),
+      expect(g.intent('p3', 'indizio', {'parola': 'rosso', 'numero': 3}),
           isNull);
       final ultimaBlu = _carta(g, codenamesBlu);
-      expect(g.intent('p3', 'scegli', {'indice': ultimaBlu}), isNull);
+      expect(g.intent('p4', 'scegli', {'indice': ultimaBlu}), isNull);
       expect(g.phase, PartyPhase.over);
       final res = g.publicView()['result'] as Map;
       expect(res['vincitore'], codenamesBlu);
@@ -399,16 +401,18 @@ void main() {
 
       // Sul filo: la chiave compare una volta sola nella vista del capitano,
       // mai in quella dell'agente.
-      expect('"chiave"'.allMatches(jsonEncode(g.viewFor('p0'))).length, 1);
-      expect('"chiave"'.allMatches(jsonEncode(g.viewFor('p1'))).length, 0);
-      expect('"chiave"'.allMatches(jsonEncode(g.viewFor('p4'))).length, 0);
+      // (il marcatore include i due punti: "chiave" è anche una parola del
+      // mazzo, e come valore non conta).
+      expect('"chiave":'.allMatches(jsonEncode(g.viewFor('p0'))).length, 1);
+      expect('"chiave":'.allMatches(jsonEncode(g.viewFor('p1'))).length, 0);
+      expect('"chiave":'.allMatches(jsonEncode(g.viewFor('p4'))).length, 0);
     });
 
     test('la vista pubblica non rivela il colore delle carte coperte', () {
       final g = _tavolo(6);
       g.deal();
       var pub = jsonEncode(g.publicView());
-      expect(pub.contains('"chiave"'), isFalse);
+      expect(pub.contains('"chiave":'), isFalse);
       expect(pub.contains(codenamesAssassino), isFalse);
       expect('"colore"'.allMatches(pub).length, 0);
 
@@ -436,7 +440,7 @@ void main() {
       }
       // La vista dell'agente non aggiunge nulla: solo la sua squadra.
       final agente = jsonEncode(g.viewFor('p2'));
-      expect(agente.contains('"chiave"'), isFalse);
+      expect(agente.contains('"chiave":'), isFalse);
       expect(agente.contains(codenamesAssassino), isFalse);
     });
 

@@ -109,7 +109,7 @@ class CodenamesGame extends PartyGame {
 
   /// Seat id che compongono una squadra.
   List<String> membriDi(String squadraId) => seats
-      .where((s) => squad[s.id] == squadraId)
+      .where((s) => squadra[s.id] == squadraId)
       .map((s) => s.id)
       .toList(growable: false);
 
@@ -341,7 +341,7 @@ class CodenamesGame extends PartyGame {
         'name': s.name,
         'connected': s.connected,
         'out': s.out,
-        'squadra': squad[s.id],
+        'squadra': squadra[s.id],
         'ruolo': ruolo[s.id],
       };
     }).toList(growable: false);

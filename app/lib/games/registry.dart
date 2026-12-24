@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import 'avalon_view.dart';
+import 'codenames_view.dart';
 import 'coup_view.dart';
 import 'game_ctx.dart';
 import 'hanabi_view.dart';
 import 'loveletter_view.dart';
 import 'onuw_view.dart';
+import 'secret_hitler_view.dart';
 import 'skull_view.dart';
 import 'spyfall_view.dart';
+import 'wavelength_view.dart';
 
 /// Maps a game id to the widget that draws it.
 ///
@@ -23,6 +26,9 @@ final Map<String, GameViewBuilder> gameViews = {
   'spyfall': (ctx) => SpyfallView(c: ctx),
   'onuw': (ctx) => OnuwView(c: ctx),
   'avalon': (ctx) => AvalonView(c: ctx),
+  'secret_hitler': (ctx) => SecretHitlerView(c: ctx),
+  'wavelength': (ctx) => WavelengthView(c: ctx),
+  'codenames': (ctx) => CodenamesView(c: ctx),
 };
 
 Widget buildGameView(GameCtx ctx) {
