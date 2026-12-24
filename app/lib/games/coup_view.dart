@@ -82,46 +82,42 @@ class CoupView extends StatelessWidget {
 
     return PartyBackground(
       accent: accent,
-      child: Column(
-        children: [
-          _topBar(accent, mazzo, players),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _banner(accent, sub, mioTurno, azione, blocco),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Column(
-                children: [
-                  _tavolo(players, accent, waiting),
-                  const SizedBox(height: 12),
-                  if (azione != null || blocco != null)
-                    _azioneInCorso(accent, azione, blocco),
-                  if (azione != null || blocco != null)
-                    const SizedBox(height: 12),
-                  _scarti(scarti, accent),
-                  if (log.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    _registro(log, accent),
-                  ],
-                  // Your cards scroll with the table: the action buttons at the
-                  // bottom must never squeeze the board off the screen.
-                  const SizedBox(height: 12),
-                  _mano(context, sub, mie, accent, mioTurno, azione),
-                ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Column(
+          children: [
+            _topBar(accent, mazzo, players),
+            const SizedBox(height: 6),
+            _banner(accent, sub, mioTurno, azione, blocco),
+            const SizedBox(height: 12),
+            _tavolo(players, accent, waiting),
+            const SizedBox(height: 12),
+            // My cards and the actions come before the log: what you need to
+            // play must never be below the fold.
+            _mano(context, sub, mie, accent, mioTurno, azione),
+            if (sub == 'scambio' && mioTurno && pescate.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _ScambioPanel(
+                accent: accent,
+                mano: mie,
+                pescate: pescate,
+                onConferma: (ids) => c.onIntent('tieni', {'carte': ids}),
               ),
-            ),
-          ),
-          if (sub == 'scambio' && mioTurno && pescate.isNotEmpty)
-            _ScambioPanel(
-              accent: accent,
-              mano: mie,
-              pescate: pescate,
-              onConferma: (ids) => c.onIntent('tieni', {'carte': ids}),
-            ),
-          _controlli(context, accent, sub, mioTurno, monete, mazzo, azione),
-        ],
+            ],
+            if (azione != null || blocco != null) ...[
+              const SizedBox(height: 12),
+              _azioneInCorso(accent, azione, blocco),
+            ],
+            const SizedBox(height: 12),
+            _controlli(context, accent, sub, mioTurno, monete, mazzo, azione),
+            const SizedBox(height: 12),
+            _scarti(scarti, accent),
+            if (log.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _registro(log, accent),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -211,7 +207,8 @@ class CoupView extends StatelessWidget {
 
   // ------------------------------------------------------------- tavolo ---
 
-  Widget _tavolo(List<Map<String, dynamic>> players, Color accent, String? waiting) {
+  Widget _tavolo(
+      List<Map<String, dynamic>> players, Color accent, String? waiting) {
     return Wrap(
       alignment: WrapAlignment.center,
       spacing: 8,
@@ -236,7 +233,8 @@ class CoupView extends StatelessWidget {
                 const Icon(Icons.style, size: 13, color: Colors.white60),
                 const SizedBox(width: 2),
                 Text('${p['cards']}',
-                    style: const TextStyle(fontSize: 12, color: Colors.white60)),
+                    style:
+                        const TextStyle(fontSize: 12, color: Colors.white60)),
               ],
             ),
           ),
@@ -268,14 +266,16 @@ class CoupView extends StatelessWidget {
                 ),
                 if (ruolo != null)
                   Text('dichiara ${_nomeRuolo(ruolo)}',
-                      style: const TextStyle(
-                          color: Colors.white60, fontSize: 12)),
+                      style:
+                          const TextStyle(color: Colors.white60, fontSize: 12)),
                 if (blocco != null)
                   Text(
                     '${c.nameOf('${blocco['chi']}')} blocca con '
                     '${_nomeRuolo(blocco['ruolo'] as String?)}',
                     style: TextStyle(
-                        color: accent, fontSize: 12, fontWeight: FontWeight.w700),
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700),
                   ),
               ],
             ),
@@ -352,7 +352,7 @@ class CoupView extends StatelessWidget {
       titolo = 'Le tue influenze';
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 4, 0, 4),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -370,7 +370,8 @@ class CoupView extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 10),
                   child: GestureDetector(
                     onTap: devoScegliere
-                        ? () => c.onIntent('perdi', {'carta': '${mie[i]['id']}'})
+                        ? () =>
+                            c.onIntent('perdi', {'carta': '${mie[i]['id']}'})
                         : null,
                     child: _CartaCoup(
                       ruolo: '${mie[i]['role']}',
@@ -531,8 +532,14 @@ class CoupView extends StatelessWidget {
       ));
     }
 
-    final attesa = ['turn', 'sfida', 'blocco', 'sfidaBlocco', 'perdi', 'scambio']
-        .contains(sub);
+    final attesa = [
+      'turn',
+      'sfida',
+      'blocco',
+      'sfidaBlocco',
+      'perdi',
+      'scambio'
+    ].contains(sub);
     if (attesa && !mioTurno && figli.isEmpty) {
       figli.add(const Text(
         'Aspetto gli altri giocatori…',
@@ -593,8 +600,7 @@ class CoupView extends StatelessWidget {
     } else if (tipo == 'aiuto') {
       costo = ' · blocca Duca';
     }
-    final conBersaglio =
-        const ['colpo', 'assassinio', 'ruba'].contains(tipo);
+    final conBersaglio = const ['colpo', 'assassinio', 'ruba'].contains(tipo);
     return Opacity(
       opacity: attivo ? 1 : 0.4,
       child: Material(
@@ -648,7 +654,9 @@ class CoupView extends StatelessWidget {
                 Text('${_azioni[tipo]} — scegli il bersaglio',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontWeight: FontWeight.w800, color: accent, fontSize: 16)),
+                        fontWeight: FontWeight.w800,
+                        color: accent,
+                        fontSize: 16)),
                 const SizedBox(height: 12),
                 for (final p in bersagli)
                   Padding(
@@ -738,7 +746,9 @@ class _CartaCoup extends StatelessWidget {
                   CoupView._nomeRuolo(ruolo),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 14, color: Colors.white),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                      color: Colors.white),
                 ),
               ),
             ],

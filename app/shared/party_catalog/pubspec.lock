@@ -113,6 +113,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.2.0"
+  game_avalon:
+    dependency: "direct main"
+    description:
+      path: "../games/avalon"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_coup:
     dependency: "direct main"
     description:
@@ -134,10 +141,24 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  game_onuw:
+    dependency: "direct main"
+    description:
+      path: "../games/onuw"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_skull:
     dependency: "direct main"
     description:
       path: "../games/skull"
+      relative: true
+    source: path
+    version: "1.0.0"
+  game_spyfall:
+    dependency: "direct main"
+    description:
+      path: "../games/spyfall"
       relative: true
     source: path
     version: "1.0.0"

@@ -9,8 +9,14 @@ environment:
 dependencies:
   party_engine:
     path: ../party_engine
+  game_avalon:
+    path: ../games/avalon
   game_coup:
     path: ../games/coup
+  game_onuw:
+    path: ../games/onuw
+  game_spyfall:
+    path: ../games/spyfall
   game_hanabi:
     path: ../games/hanabi
   game_loveletter:

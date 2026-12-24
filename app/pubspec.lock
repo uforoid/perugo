@@ -85,6 +85,13 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  game_avalon:
+    dependency: transitive
+    description:
+      path: "shared/games/avalon"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_coup:
     dependency: transitive
     description:
@@ -106,10 +113,24 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  game_onuw:
+    dependency: transitive
+    description:
+      path: "shared/games/onuw"
+      relative: true
+    source: path
+    version: "1.0.0"
   game_skull:
     dependency: transitive
     description:
       path: "shared/games/skull"
+      relative: true
+    source: path
+    version: "1.0.0"
+  game_spyfall:
+    dependency: transitive
+    description:
+      path: "shared/games/spyfall"
       relative: true
     source: path
     version: "1.0.0"

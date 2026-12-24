@@ -38,9 +38,11 @@ Map<String, dynamic>? _scegli(
   var bestScore = -999;
   for (final m in mosse) {
     final carta = '${m['carta']}';
-    var score = 100 - 10 * (_ordineCarte.indexOf(carta) < 0
-        ? _ordineCarte.length
-        : _ordineCarte.indexOf(carta));
+    var score = 100 -
+        10 *
+            (_ordineCarte.indexOf(carta) < 0
+                ? _ordineCarte.length
+                : _ordineCarte.indexOf(carta));
     final nome = m['nome'] == null ? null : '${m['nome']}';
     if (nome != null) {
       final i = _ordineNomi.indexOf(nome);
@@ -100,6 +102,19 @@ Future<void> main(List<String> args) async {
       stdout.writeln(line);
     }
     if (client.reconnecting) return;
+
+    // Online rooms have no host phone: the room owner starts the match.
+    if (phase == 'lobby' &&
+        client.isRoomOwner &&
+        v['canStart'] == true &&
+        DateTime.now().difference(lastAction) >=
+            const Duration(milliseconds: 400)) {
+      client.startGame();
+      lastAction = DateTime.now();
+      stdout.writeln('ACTION start');
+      return;
+    }
+
     // One action every 400 ms at most: keeps the log readable.
     if (DateTime.now().difference(lastAction) <
         const Duration(milliseconds: 400)) {

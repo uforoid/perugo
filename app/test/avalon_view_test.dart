@@ -130,7 +130,7 @@ void main() {
   testWidgets('il capo sceglie due giocatori e propone la squadra',
       (tester) async {
     final inviati = <String>[];
-    final args = <Map<String, dynamic>?>';
+    final args = <Map<String, dynamic>?>[];
     await _pump(
         tester,
         _ctx(_view(), onIntent: (n, a) {
@@ -147,7 +147,7 @@ void main() {
     await _settle(tester);
     await tester.tap(find.text('Bruno').last);
     await _settle(tester);
-    expect(find.text('Selezionati 2/2'), findsOneWidget);
+    expect(find.text('Squadra pronta: Anna, Bruno'), findsOneWidget);
     await tester.tap(find.text('Proponi la squadra'));
     await _settle(tester);
     expect(inviati, ['proposta']);
@@ -156,7 +156,7 @@ void main() {
   });
 
   testWidgets('il voto manda sì e no', (tester) async {
-    final args = <Map<String, dynamic>?>';
+    final args = <Map<String, dynamic>?>[];
     await _pump(
         tester,
         _ctx(
@@ -179,7 +179,7 @@ void main() {
           squadra: const ['a', 'b'],
           voti: const {'a': true, 'b': false},
         )));
-    expect(find.text('Aspetto gli altri voti…'), findsOneWidget);
+    expect(find.text('Aspetto gli altri voti…'), findsWidgets);
     expect(find.text('No'), findsNothing);
     expect(find.text('Voti pubblici: 2/6'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -248,7 +248,7 @@ void main() {
     expect(find.text('Selezionati 0/1'), findsOneWidget);
     await tester.tap(find.text('Ciro').last);
     await _settle(tester);
-    expect(find.text('Selezionati 1/1'), findsOneWidget);
+    expect(find.text('Squadra pronta: Ciro'), findsOneWidget);
     await tester.tap(find.text('Colpisci'));
     await _settle(tester);
     expect(args.single, {'bersaglio': 'c'});

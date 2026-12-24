@@ -1,11 +1,17 @@
+import 'package:game_avalon/avalon.dart';
+import 'package:game_avalon/rules.dart' as avalon_rules;
 import 'package:game_coup/coup.dart';
 import 'package:game_coup/rules.dart' as coup_rules;
 import 'package:game_hanabi/hanabi.dart';
 import 'package:game_hanabi/rules.dart' as hanabi_rules;
 import 'package:game_loveletter/loveletter.dart';
 import 'package:game_loveletter/rules.dart' as loveletter_rules;
+import 'package:game_onuw/onuw.dart';
+import 'package:game_onuw/rules.dart' as onuw_rules;
 import 'package:game_skull/rules.dart';
 import 'package:game_skull/skull.dart';
+import 'package:game_spyfall/rules.dart' as spyfall_rules;
+import 'package:game_spyfall/spyfall.dart';
 import 'package:party_engine/party_engine.dart';
 
 /// Every game the app and the room server can run, keyed by game id.
@@ -56,6 +62,39 @@ final Map<String, GameInfo> partyCatalog = {
     artAsset: 'assets/games/hanabi.png',
     rules: hanabi_rules.hanabiRules,
     create: (rng) => HanabiGame(seats: [], rng: rng),
+  ),
+  'spyfall': GameInfo(
+    id: 'spyfall',
+    title: 'Spyfall',
+    tagline: 'Tutti sanno dove sono… tranne la spia.',
+    minPlayers: 4,
+    maxPlayers: 8,
+    accent: 0xFF00695C,
+    artAsset: 'assets/games/spyfall.png',
+    rules: spyfall_rules.spyfallRules,
+    create: (rng) => SpyfallGame(seats: [], rng: rng),
+  ),
+  'onuw': GameInfo(
+    id: 'onuw',
+    title: 'One Night Ultimate Werewolf',
+    tagline: 'Una sola notte, un solo voto: scopri chi è il lupo.',
+    minPlayers: 3,
+    maxPlayers: 10,
+    accent: 0xFF283593,
+    artAsset: 'assets/games/onuw.png',
+    rules: onuw_rules.onuwRules,
+    create: (rng) => OnuwGame(seats: [], rng: rng),
+  ),
+  'avalon': GameInfo(
+    id: 'avalon',
+    title: 'Avalon',
+    tagline: 'Servi Artù o Mordred: missioni, voti e un traditore da smascherare.',
+    minPlayers: 5,
+    maxPlayers: 10,
+    accent: 0xFF2E7D32,
+    artAsset: 'assets/games/avalon.png',
+    rules: avalon_rules.avalonRules,
+    create: (rng) => AvalonGame(seats: [], rng: rng),
   ),
 };
 

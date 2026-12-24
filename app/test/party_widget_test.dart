@@ -96,6 +96,11 @@ GameCtx _ctx({
 void main() {
   group('sala giochi', () {
     testWidgets('the game wall lists every game of the catalogue', (tester) async {
+      // A tall surface: the wall is a lazy grid, the cards below the fold are
+      // not built until they come into view.
+      tester.view.physicalSize = const Size(1200, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(const MaterialApp(home: PartyHomeScreen()));
       await tester.pump(const Duration(milliseconds: 100));
       for (final game in partyGames) {

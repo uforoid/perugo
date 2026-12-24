@@ -58,6 +58,19 @@ Future<void> main(List<String> args) async {
       stdout.writeln(line);
     }
     if (client.reconnecting) return;
+
+    // Online rooms have no host phone: the room owner starts the match.
+    if (phase == 'lobby' &&
+        client.isRoomOwner &&
+        v['canStart'] == true &&
+        DateTime.now().difference(lastAction) >=
+            const Duration(milliseconds: 400)) {
+      client.startGame();
+      lastAction = DateTime.now();
+      stdout.writeln('ACTION start');
+      return;
+    }
+
     // One action every 400 ms at most: keeps the log readable.
     if (DateTime.now().difference(lastAction) <
         const Duration(milliseconds: 400)) {

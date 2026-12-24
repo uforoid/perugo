@@ -42,8 +42,7 @@ Future<void> main(List<String> args) async {
     final phase = '${v['phaseName'] ?? v['phase']}';
     final waiting = pub['waiting'];
     final azione = (pub['azione'] as Map?)?.cast<String, dynamic>();
-    final line =
-        'STATE $phase waiting=$waiting turn=${pub['turn']} '
+    final line = 'STATE $phase waiting=$waiting turn=${pub['turn']} '
         'azione=${azione?['tipo']} monete=${me['monete']} '
         'carte=${(me['carte'] as List?)?.length ?? 0}';
     if (line != lastLog) {
@@ -51,6 +50,19 @@ Future<void> main(List<String> args) async {
       stdout.writeln(line);
     }
     if (client.reconnecting) return;
+
+    // Online rooms have no host phone: the room owner starts the match.
+    if (phase == 'lobby' &&
+        client.isRoomOwner &&
+        v['canStart'] == true &&
+        DateTime.now().difference(lastAction) >=
+            const Duration(milliseconds: 400)) {
+      client.startGame();
+      lastAction = DateTime.now();
+      stdout.writeln('ACTION start');
+      return;
+    }
+
     // Una mossa ogni 400 ms al massimo: il registro resta leggibile.
     if (DateTime.now().difference(lastAction) <
         const Duration(milliseconds: 400)) {
@@ -112,7 +124,9 @@ Future<void> main(List<String> args) async {
         agisci('blocca', {'ruolo': 'contessa'});
       } else if (bersaglio && tipo == 'ruba' && ruoli.contains('capitano')) {
         agisci('blocca', {'ruolo': 'capitano'});
-      } else if (bersaglio && tipo == 'ruba' && ruoli.contains('ambasciatore')) {
+      } else if (bersaglio &&
+          tipo == 'ruba' &&
+          ruoli.contains('ambasciatore')) {
         agisci('blocca', {'ruolo': 'ambasciatore'});
       } else {
         agisci('passa');
