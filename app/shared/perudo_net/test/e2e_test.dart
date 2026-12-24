@@ -6,6 +6,20 @@ import 'package:perudo_engine/perudo_engine.dart';
 import 'package:perudo_net/perudo_net.dart';
 import 'package:test/test.dart';
 
+/// Host factory for tests: announcements are switched off because a broadcast
+/// may be unroutable on the machine running the tests (CI macOS runners), while
+/// the probe/reply discovery path still works.
+HostService _host({
+  String gameName = 'PerUgo',
+  int gamePort = 0,
+  int discoveryPort = 0,
+}) {
+  final h = HostService(
+      gameName: gameName, gamePort: gamePort, discoveryPort: discoveryPort);
+  h.announceEnabled = false;
+  return h;
+}
+
 /// Minimal client used to drive the real WebSocket protocol in tests.
 class TestClient {
   TestClient(this.ws, this.name);
@@ -71,7 +85,7 @@ void main() {
   group('LAN discovery', () {
     test('a client finds the host on the local network', () async {
       const dPort = 47911;
-      final host = HostService(
+      final host = _host(
         gameName: 'Test Room',
         gamePort: 0,
         discoveryPort: dPort,
@@ -94,10 +108,31 @@ void main() {
       await host.stop();
     });
 
+    test('discovery still answers when broadcasts cannot be sent', () async {
+      // Some machines (CI macOS runners) cannot route a broadcast at all: the
+      // probe/reply path must keep working and no error may escape.
+      const dPort = 47940;
+      final host = HostService(
+          gameName: 'Announce test', gamePort: 0, discoveryPort: dPort);
+      host.announceEnabled = true;
+      await host.start(hostName: 'Ugo');
+
+      final disc = DiscoveryService();
+      await disc.start(port: dPort, retry: const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(disc.hosts, isNotEmpty,
+          reason:
+              'the probe/reply discovery must survive unroutable broadcasts');
+      expect(disc.hosts.first.gameName, 'Announce test');
+
+      await disc.dispose();
+      await host.stop();
+    });
+
     test('a second player can join over the discovered address', () async {
       const dPort = 47912;
       final host =
-          HostService(gameName: 'Join Room', gamePort: 0, discoveryPort: dPort);
+          _host(gameName: 'Join Room', gamePort: 0, discoveryPort: dPort);
       await host.start(hostName: 'HostUgo');
 
       final disc = DiscoveryService();
@@ -121,7 +156,7 @@ void main() {
   group('full multiplayer game over real sockets', () {
     test('4 devices play a complete game to a winner', () async {
       const dPort = 47913;
-      final host = HostService(
+      final host = _host(
         gameName: 'Partita E2E',
         gamePort: 0,
         discoveryPort: dPort,
@@ -252,7 +287,7 @@ void main() {
         () async {
       const dPort = 47914;
       final host =
-          HostService(gameName: 'Drop test', gamePort: 0, discoveryPort: dPort);
+          _host(gameName: 'Drop test', gamePort: 0, discoveryPort: dPort);
       host.gracePeriod = const Duration(seconds: 2);
       await host.start(hostName: 'HostUgo');
       final a = await TestClient.connect('127.0.0.1', host.boundPort, 'Anna');
@@ -289,8 +324,8 @@ void main() {
 
     test('restarting a match drops seats whose phone is gone', () async {
       const dPort = 47919;
-      final host = HostService(
-          gameName: 'Ghost test', gamePort: 0, discoveryPort: dPort);
+      final host =
+          _host(gameName: 'Ghost test', gamePort: 0, discoveryPort: dPort);
       host.gracePeriod = const Duration(seconds: 3);
       await host.start(hostName: 'Ugo');
       final a = await TestClient.connect('127.0.0.1', host.boundPort, 'Anna');
@@ -320,8 +355,8 @@ void main() {
     test('a phone that reconnects within the grace period keeps playing',
         () async {
       const dPort = 47916;
-      final host = HostService(
-          gameName: 'Rejoin test', gamePort: 0, discoveryPort: dPort);
+      final host =
+          _host(gameName: 'Rejoin test', gamePort: 0, discoveryPort: dPort);
       host.gracePeriod = const Duration(seconds: 5);
       await host.start(hostName: 'HostUgo');
       final a = await TestClient.connect('127.0.0.1', host.boundPort, 'Anna');
@@ -373,8 +408,8 @@ void main() {
 
     test('calza over the wire: the caller gains or loses a die', () async {
       const dPort = 47915;
-      final host = HostService(
-          gameName: 'Calza test', gamePort: 0, discoveryPort: dPort);
+      final host =
+          _host(gameName: 'Calza test', gamePort: 0, discoveryPort: dPort);
       await host.start(hostName: 'HostUgo');
       final a = await TestClient.connect('127.0.0.1', host.boundPort, 'Anna');
       final b = await TestClient.connect('127.0.0.1', host.boundPort, 'Marco');
@@ -415,10 +450,10 @@ void main() {
     });
     test('a second room on the same hotspot takes the next free port',
         () async {
-      final a = HostService(
-          gameName: 'Room A', gamePort: 47930, discoveryPort: 47931);
-      final b = HostService(
-          gameName: 'Room B', gamePort: 47930, discoveryPort: 47932);
+      final a =
+          _host(gameName: 'Room A', gamePort: 47930, discoveryPort: 47931);
+      final b =
+          _host(gameName: 'Room B', gamePort: 47930, discoveryPort: 47932);
       await a.start(hostName: 'Ugo');
       await b.start(hostName: 'Anna');
       expect(a.boundPort, 47930);
@@ -436,8 +471,8 @@ void main() {
     test('closing the room tells the phones and stops their retry loop',
         () async {
       const dPort = 47917;
-      final host = HostService(
-          gameName: 'Close test', gamePort: 0, discoveryPort: dPort);
+      final host =
+          _host(gameName: 'Close test', gamePort: 0, discoveryPort: dPort);
       await host.start(hostName: 'HostUgo');
       final client = ClientService();
       expect(
@@ -458,7 +493,7 @@ void main() {
     test('the client reconnects by itself after a socket blip', () async {
       const dPort = 47918;
       final host =
-          HostService(gameName: 'Blip test', gamePort: 0, discoveryPort: dPort);
+          _host(gameName: 'Blip test', gamePort: 0, discoveryPort: dPort);
       host.gracePeriod = const Duration(seconds: 8);
       await host.start(hostName: 'HostUgo');
       final client = ClientService();

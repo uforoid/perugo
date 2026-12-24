@@ -25,12 +25,21 @@ jobs:
         working-directory: app
         run: flutter pub get
 
-      - name: Run tests
-        working-directory: app
+      - name: Rules engine tests
+        working-directory: app/shared/perudo_engine
         run: |
-          cd shared/perudo_engine && dart test && cd ../..
-          cd shared/perudo_net && dart test && cd ../..
-          flutter test
+          dart pub get
+          dart test
+
+      - name: LAN transport tests (real sockets)
+        working-directory: app/shared/perudo_net
+        run: |
+          dart pub get
+          dart test
+
+      - name: App tests (widgets + platform config)
+        working-directory: app
+        run: flutter test
 
       - name: Build iOS (no codesign)
         working-directory: app

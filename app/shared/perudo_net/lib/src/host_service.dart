@@ -90,13 +90,20 @@ class HostService with MiniNotifier {
       _udp!.broadcastEnabled = true;
       _udpSub = _udp!.listen((event) {
         if (event != RawSocketEvent.read) return;
-        Datagram? d;
-        while ((d = _udp!.receive()) != null) {
-          final msg = utf8.decode(d!.data, allowMalformed: true);
-          if (msg.startsWith('$kMagic-DISCOVER')) {
-            _replyTo(d.address, d.port);
+        try {
+          Datagram? d;
+          while ((d = _udp!.receive()) != null) {
+            final msg = utf8.decode(d!.data, allowMalformed: true);
+            if (msg.startsWith('$kMagic-DISCOVER')) {
+              _replyTo(d.address, d.port);
+            }
           }
+        } catch (_) {
+          // A malformed packet must never take the room down.
         }
+      }, onError: (_) {
+        // On BSD/macOS a failed broadcast is reported asynchronously on the
+        // socket instead of being thrown: swallow it, discovery is best-effort.
       });
       await _announce();
     } catch (_) {
@@ -112,9 +119,9 @@ class HostService with MiniNotifier {
       ));
 
   void _replyTo(InternetAddress addr, int port) {
-    try {
-      _udp?.send(_payload(), addr, port);
-    } catch (_) {}
+    final sock = _udp;
+    if (sock == null) return;
+    _safeSend(sock, _payload(), addr.address, port);
   }
 
   Future<void> _announce() async {
@@ -123,10 +130,18 @@ class HostService with MiniNotifier {
     // A room that already started is not joinable: stop advertising it.
     if (game.phase != Phase.lobby) return;
     for (final t in await broadcastTargets()) {
-      try {
-        sock.send(_payload(), InternetAddress(t), discoveryPort);
-      } catch (_) {}
+      _safeSend(sock, _payload(), t, discoveryPort);
     }
+  }
+
+  /// Sends one datagram and never propagates a failure: on macOS/iOS a
+  /// broadcast with no route raises asynchronously, and losing an
+  /// announcement must not matter (the discovery reply still works).
+  void _safeSend(
+      RawDatagramSocket sock, List<int> data, String addr, int port) {
+    try {
+      sock.send(data, InternetAddress(addr), port);
+    } catch (_) {}
   }
 
   /// Push an announcement right away (on join/leave) so other phones see the
@@ -137,11 +152,9 @@ class HostService with MiniNotifier {
     final payload = _payload();
     broadcastTargets().then((targets) {
       for (final t in targets) {
-        try {
-          sock.send(payload, InternetAddress(t), discoveryPort);
-        } catch (_) {}
+        _safeSend(sock, payload, t, discoveryPort);
       }
-    });
+    }, onError: (_) {});
   }
 
   Future<void> stop() async {

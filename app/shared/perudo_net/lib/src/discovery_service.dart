@@ -73,6 +73,8 @@ class DiscoveryService with MiniNotifier {
           _seen[found.key] = DateTime.now();
           notifyListeners();
         }
+      }, onError: (_) {
+        // BSD/macOS reports a failed broadcast asynchronously on the socket.
       });
       await probe();
       _retry = Timer.periodic(retry, (_) {
