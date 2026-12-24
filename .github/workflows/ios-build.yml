@@ -1,0 +1,49 @@
+name: Build iOS unsigned IPA
+
+# Builds an unsigned PerUgo .ipa on a macOS runner.
+# Run it manually from the Actions tab: the .ipa is attached to the run as an
+# artifact and can be installed with Sideloadly / AltStore / Apple Configurator
+# (it needs to be signed with your Apple ID by one of those tools).
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Run tests
+        working-directory: app
+        run: |
+          cd shared/perudo_engine && dart test && cd ../..
+          cd shared/perudo_net && dart test && cd ../..
+          flutter test
+
+      - name: Build iOS (no codesign)
+        working-directory: app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package Payload into an .ipa
+        working-directory: app
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qr ../perugo-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perugo-ios-unsigned
+          path: app/build/perugo-unsigned.ipa
